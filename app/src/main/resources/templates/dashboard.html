@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('My dashboard')}"></head>
+<body>
+<div class="app">
+    <aside th:replace="~{layout :: sidebar}"></aside>
+
+    <main class="main">
+        <header class="page-head">
+            <div>
+                <h1>Welcome back, <span th:text="${user.firstName()}">Alex</span></h1>
+                <p class="sub">Here's what your job radar has picked up.</p>
+            </div>
+            <div th:replace="~{layout :: scan('/')}"></div>
+        </header>
+
+        <th:block th:replace="~{layout :: flash}"></th:block>
+
+        <section class="stats">
+            <a class="stat" th:href="@{/searches}">
+                <span class="stat-label">Active searches</span>
+                <span class="stat-value" th:text="${activeSearchCount}">2</span>
+                <span class="stat-note" th:text="${searchCount} + ' saved in total'">3 saved</span>
+            </a>
+            <a class="stat" th:href="@{/matches}">
+                <span class="stat-label">New in the last 24h</span>
+                <span class="stat-value accent" th:text="${newMatchCount}">5</span>
+                <span class="stat-note">checked every 30 minutes</span>
+            </a>
+            <a class="stat" th:href="@{/matches}">
+                <span class="stat-label">All matches</span>
+                <span class="stat-value" th:text="${matchCount}">40</span>
+                <span class="stat-note" th:text="${aiEnabled and user.profile != null} ? 'scored by Claude' : 'keyword matched'">scored</span>
+            </a>
+            <a class="stat" th:href="@{/settings}">
+                <span class="stat-label">Email alerts</span>
+                <span class="stat-value small" th:text="${mailEnabled and user.emailAlerts} ? 'On' : 'Off'">On</span>
+                <span class="stat-note" th:text="${mailEnabled} ? (${user.emailAlerts} ? 'to ' + ${user.email} : 'turned off in Settings') : 'not set up on server'">to me</span>
+            </a>
+        </section>
+
+        <!-- Setup steps, shown until each is done -->
+        <section class="todo" th:if="${!hasSearches or user.profile == null}">
+            <a class="todo-item" th:if="${!hasSearches}" th:href="@{/searches/new}">
+                <span class="todo-icon">1</span>
+                <span><strong>Create your first search</strong><br>
+                    <span class="muted">Keywords plus, if you like, the careers pages of companies you want to work for.</span></span>
+                <span class="arrow">→</span>
+            </a>
+            <a class="todo-item" th:if="${user.profile == null}" th:href="@{/settings}">
+                <span class="todo-icon">✦</span>
+                <span><strong>Tell Claude about yourself</strong><br>
+                    <span class="muted">Add a short profile and every match gets a 0–100 fit score with a reason.</span></span>
+                <span class="arrow">→</span>
+            </a>
+        </section>
+
+        <section class="panel">
+            <div class="panel-head">
+                <h2 th:text="${user.profile != null} ? 'Your best matches' : 'Latest matches'">Your best matches</h2>
+                <a th:href="@{/matches}" th:if="${matchCount > 0}" class="link">See all →</a>
+            </div>
+            <div th:if="${topMatches.isEmpty()}" class="empty">
+                <p>No matches yet.</p>
+                <p class="muted" th:if="${hasSearches}">The next scan runs within 30 minutes, or press <em>Scan now</em>.</p>
+                <a th:unless="${hasSearches}" th:href="@{/searches/new}" class="btn">Create a search</a>
+            </div>
+            <div th:unless="${topMatches.isEmpty()}" th:replace="~{layout :: matchList(${topMatches})}"></div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

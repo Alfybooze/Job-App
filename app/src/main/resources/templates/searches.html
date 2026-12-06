@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Your searches')}"></head>
+<body>
+<div class="app">
+    <aside th:replace="~{layout :: sidebar}"></aside>
+
+    <main class="main">
+        <header class="page-head">
+            <div>
+                <h1>Your searches</h1>
+                <p class="sub">Active searches are checked every 30 minutes.</p>
+            </div>
+            <div class="row">
+                <div th:replace="~{layout :: scan('/searches')}"></div>
+                <a th:href="@{/searches/new}" class="btn">+ New search</a>
+            </div>
+        </header>
+
+        <th:block th:replace="~{layout :: flash}"></th:block>
+
+        <div th:if="${searches.isEmpty()}" class="panel empty">
+            <p>You haven't saved any searches yet.</p>
+            <a th:href="@{/searches/new}" class="btn">Create your first search</a>
+        </div>
+
+        <section class="search-grid" th:unless="${searches.isEmpty()}">
+            <article th:each="s : ${searches}" class="search-card" th:classappend="${s.active} ? '' : 'paused'">
+                <div class="search-top">
+                    <span th:class="${s.active} ? 'status on' : 'status off'" th:text="${s.active} ? 'Active' : 'Paused'">Active</span>
+                    <span class="muted small" th:text="'since ' + ${#temporals.format(s.createdAt, 'dd MMM yyyy', 'UTC')}">since</span>
+                </div>
+                <div class="chips">
+                    <span th:each="k : ${s.keywordList()}" class="chip strong" th:text="${k}">java</span>
+                </div>
+                <dl class="facts">
+                    <div th:unless="${s.excludeList().isEmpty()}"><dt>Excluding</dt><dd th:text="${#strings.listJoin(s.excludeList(), ', ')}">php</dd></div>
+                    <div><dt>Match</dt><dd th:text="${s.matchMode.name() == 'ALL'} ? 'All keywords' : 'Any keyword'">Any</dd></div>
+                    <div th:if="${s.location != null and !s.location.isBlank()}"><dt>Location</dt><dd th:text="${s.location}">London</dd></div>
+                    <div th:if="${s.remoteOnly}"><dt>Remote</dt><dd>Remote only</dd></div>
+                    <div><dt>Sites</dt>
+                        <dd th:if="${s.boardList().isEmpty()}">General job boards</dd>
+                        <dd th:unless="${s.boardList().isEmpty()}">
+                            <th:block th:each="b, it : ${s.boardList()}"><a th:href="${b.pageUrl()}" target="_blank" rel="noopener"
+                                th:text="${b.label()}"></a><span th:unless="${it.last}">, </span></th:block>
+                        </dd>
+                    </div>
+                </dl>
+                <div class="search-actions">
+                    <a th:href="${s.linkedInSearchUrl()}" target="_blank" rel="noopener" class="link">Open on LinkedIn ↗</a>
+                    <span class="spacer"></span>
+                    <form th:action="@{/searches/{id}/toggle(id=${s.id})}" method="post">
+                        <button class="btn ghost small" th:text="${s.active} ? 'Pause' : 'Resume'">Pause</button></form>
+                    <form th:action="@{/searches/{id}/delete(id=${s.id})}" method="post" class="delete-form"
+                          th:data-name="${#strings.listJoin(s.keywordList(), ', ')}">
+                        <button class="btn danger small">Delete</button></form>
+                </div>
+            </article>
+        </section>
+
+        <p class="muted small footnote">General job boards: <span th:text="${#strings.listJoin(sources, ', ')}"></span>.</p>
+    </main>
+</div>
+
+<dialog id="confirm-delete" class="modal" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+  <div class="modal-body">
+    <div class="modal-icon danger">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>
+    </div>
+    <h2 id="confirm-title">Delete this search?</h2>
+    <p id="confirm-text" class="modal-text">
+        <strong class="modal-name"></strong> and all its matches will be removed. This can't be undone.
+    </p>
+    <div class="modal-actions">
+        <button type="button" class="btn ghost" data-cancel>Cancel</button>
+        <button type="button" class="btn btn-danger" data-confirm>Delete search</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+    // Ask before deleting a search, in a styled dialog instead of the browser's confirm().
+    (() => {
+        const dialog = document.getElementById('confirm-delete');
+        const name = dialog.querySelector('.modal-name');
+        const confirmBtn = dialog.querySelector('[data-confirm]');
+        let pending = null;
+
+        const close = () => {
+            dialog.classList.add('closing');
+            setTimeout(() => {   // matches the 150ms closing animation in style.css
+                dialog.classList.remove('closing');
+                dialog.close();
+            }, 150);
+        };
+
+        document.querySelectorAll('.delete-form').forEach(form => {
+            form.addEventListener('submit', e => {
+                if (form.dataset.confirmed) return;
+                e.preventDefault();
+                pending = form;
+                name.textContent = form.dataset.name ? '"' + form.dataset.name + '"' : 'This search';
+                dialog.showModal();
+                dialog.querySelector('[data-cancel]').focus();
+            });
+        });
+
+        dialog.querySelector('[data-cancel]').addEventListener('click', close);
+        // Esc: play the closing animation instead of closing instantly.
+        dialog.addEventListener('cancel', e => { e.preventDefault(); close(); });
+        // Click on the dimmed backdrop closes too.
+        dialog.addEventListener('click', e => { if (e.target === dialog) close(); });
+
+        confirmBtn.addEventListener('click', () => {
+            if (!pending) return;
+            confirmBtn.classList.add('busy');
+            confirmBtn.textContent = 'Deleting…';
+            pending.dataset.confirmed = 'true';
+            pending.requestSubmit();
+        });
+    })();
+</script>
+</body>
+</html>

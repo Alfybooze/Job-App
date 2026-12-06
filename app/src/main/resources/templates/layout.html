@@ -1,0 +1,105 @@
+<!doctype html>
+<!-- Shared pieces for the signed-in pages: <head>, the sidebar, flash messages and the match table. -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+
+<head th:fragment="head(title)">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · JobRadar'">JobRadar</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+
+<body>
+
+<aside th:fragment="sidebar" class="sidebar">
+    <div class="brand">
+        <span class="brand-mark">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12 19 5"/></svg>
+        </span>
+        JobRadar
+    </div>
+
+    <div class="hello">
+        <img th:if="${user.pictureUrl != null}" th:src="${user.pictureUrl}" class="avatar" alt="" referrerpolicy="no-referrer">
+        <span th:unless="${user.pictureUrl != null}" class="avatar initials" th:text="${#strings.toUpperCase(#strings.substring(user.firstName() + '?', 0, 1))}">A</span>
+        <div>
+            <div class="hello-name">Hi, <span th:text="${user.firstName()}">Alex</span> 👋</div>
+            <div class="hello-email" th:text="${user.email}">me@example.com</div>
+        </div>
+    </div>
+
+    <nav class="nav">
+        <a th:href="@{/}" th:classappend="${page == 'dashboard'} ? 'active'">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+            <span>My dashboard</span>
+        </a>
+        <a th:href="@{/searches/new}" th:classappend="${page == 'new-search'} ? 'active'">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+            <span>New search</span>
+        </a>
+        <a th:href="@{/searches}" th:classappend="${page == 'searches'} ? 'active'">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+            <span>Your searches</span>
+            <span class="count" th:if="${searchCount > 0}" th:text="${searchCount}">3</span>
+        </a>
+        <a th:href="@{/matches}" th:classappend="${page == 'matches'} ? 'active'">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg>
+            <span>Matches</span>
+            <span class="count" th:if="${matchCount > 0}" th:text="${matchCount}">12</span>
+        </a>
+        <a th:href="@{/settings}" th:classappend="${page == 'settings'} ? 'active'">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+            <span>Settings</span>
+        </a>
+    </nav>
+
+    <form th:action="@{/logout}" method="post" class="signout">
+        <button>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg>
+            Sign out
+        </button>
+    </form>
+</aside>
+
+<th:block th:fragment="flash">
+    <div th:if="${message}" class="flash ok" role="status" th:text="${message}"></div>
+    <div th:if="${error}" class="flash bad" role="alert" th:text="${error}"></div>
+</th:block>
+
+<form th:fragment="scan(back)" th:action="@{/scan}" method="post">
+    <input type="hidden" name="back" th:value="${back}">
+    <button class="btn ghost">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>
+        Scan now
+    </button>
+</form>
+
+<!-- A list of matches as cards. Expects ${list}. -->
+<div th:fragment="matchList(list)" class="match-list">
+    <article th:each="m : ${list}" th:with="p=${m.posting}" class="match">
+        <div class="fit-col">
+            <span th:if="${m.aiFit != null}" th:text="${m.aiFit}"
+                  th:class="${m.aiFit >= 70} ? 'fit high' : (${m.aiFit >= 40} ? 'fit mid' : 'fit low')"
+                  title="AI fit score (0-100)">85</span>
+            <span th:if="${m.aiFit == null}" class="fit none"
+                  th:title="${user.profile == null} ? 'Add an About you profile in Settings to get AI scores' : 'Not scored yet'">–</span>
+        </div>
+        <div class="match-body">
+            <a class="match-title" th:href="${p.url}" target="_blank" rel="noopener" th:text="${p.title}">Backend Engineer</a>
+            <div class="match-meta">
+                <span th:if="${p.company}" th:text="${p.company}">Acme</span>
+                <span th:if="${p.location != null}" th:text="${p.location}">London</span>
+                <span class="tag" th:if="${p.remote}">Remote</span>
+            </div>
+            <p class="match-reason" th:if="${m.aiReason != null}" th:text="${m.aiReason}">Strong overlap.</p>
+            <div class="match-foot">
+                <span th:each="k : ${#strings.arraySplit(m.matchedKeywords, ',')}" class="chip" th:text="${#strings.trim(k)}">java</span>
+                <span class="muted" th:text="'via ' + ${p.source}">via remotive</span>
+                <span class="muted" th:text="${#temporals.format(m.matchedAt, 'dd MMM, HH:mm', 'UTC')}">04 Dec</span>
+            </div>
+        </div>
+    </article>
+</div>
+
+</body>
+</html>

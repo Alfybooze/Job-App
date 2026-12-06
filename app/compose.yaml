@@ -1,0 +1,16 @@
+# Local Postgres matching the defaults in application.properties.
+# Start: docker compose up -d
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: jobradar
+      POSTGRES_USER: jobradar
+      POSTGRES_PASSWORD: jobradar
+    ports:
+      - "5432:5432"
+    volumes:
+      - jobradar-data:/var/lib/postgresql/data
+
+volumes:
+  jobradar-data:

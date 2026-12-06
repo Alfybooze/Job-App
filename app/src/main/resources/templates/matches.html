@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Matches')}"></head>
+<body>
+<div class="app">
+    <aside th:replace="~{layout :: sidebar}"></aside>
+
+    <main class="main">
+        <header class="page-head">
+            <div>
+                <h1>Matches</h1>
+                <p class="sub" th:text="${user.profile != null} ? 'Best fit first, scored by Claude against your profile.' : 'Newest first. Add a profile in Settings to have Claude score each one.'">Best fit first.</p>
+            </div>
+            <div th:replace="~{layout :: scan('/matches')}"></div>
+        </header>
+
+        <th:block th:replace="~{layout :: flash}"></th:block>
+
+        <div class="toolbar" th:unless="${matches.isEmpty()}">
+            <div class="search-box">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+                <input id="filter" type="search" placeholder="Filter by title, company, location…" autocomplete="off">
+            </div>
+            <span class="muted small" id="shown" th:text="${matches.size()} + ' jobs'">40 jobs</span>
+        </div>
+
+        <div th:if="${matches.isEmpty()}" class="panel empty">
+            <p>Nothing yet.</p>
+            <p class="muted">Scans run every 30 minutes. New matches show up here and in your email.</p>
+        </div>
+
+        <section class="panel flush" th:unless="${matches.isEmpty()}">
+            <div th:replace="~{layout :: matchList(${matches})}"></div>
+        </section>
+    </main>
+</div>
+
+<script>
+    // Client-side filter over the loaded matches.
+    const filter = document.getElementById('filter');
+    if (filter) {
+        const cards = [...document.querySelectorAll('.match')];
+        const shown = document.getElementById('shown');
+        filter.addEventListener('input', () => {
+            const q = filter.value.trim().toLowerCase();
+            let n = 0;
+            cards.forEach(c => {
+                const hit = !q || c.textContent.toLowerCase().includes(q);
+                c.hidden = !hit;
+                if (hit) n++;
+            });
+            shown.textContent = n + (n === 1 ? ' job' : ' jobs');
+        });
+    }
+</script>
+</body>
+</html>

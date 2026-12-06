@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Settings')}"></head>
+<body>
+<div class="app">
+    <aside th:replace="~{layout :: sidebar}"></aside>
+
+    <main class="main narrow">
+        <header class="page-head">
+            <div>
+                <h1>Settings</h1>
+                <p class="sub">Your profile, alerts and account.</p>
+            </div>
+        </header>
+
+        <th:block th:replace="~{layout :: flash}"></th:block>
+
+        <section class="panel">
+            <div class="panel-head">
+                <div>
+                    <h2>About you</h2>
+                    <p class="muted small">Claude reads this and gives each match a 0–100 fit score with a short reason.
+                        Changing it re-scores your matches.</p>
+                </div>
+                <span th:class="${aiEnabled} ? 'status on' : 'status off'" th:text="${aiEnabled} ? 'AI on' : 'AI off'">AI on</span>
+            </div>
+            <p class="flash bad small" th:unless="${aiEnabled}">AI scoring is off on this server. The admin needs to set ANTHROPIC_API_KEY.</p>
+            <form th:action="@{/profile}" method="post" class="form">
+                <textarea name="profile" rows="7" maxlength="4000" th:text="${user.profile}"
+                          placeholder="e.g. Backend developer, 3 years of Java and Spring Boot, some React. Looking for mid-level remote roles in the UK or EU. Not interested in crypto or agencies."></textarea>
+                <div class="form-foot">
+                    <span class="muted small">Skills, experience, the roles and places you want, and anything you'd rather avoid.</span>
+                    <button class="btn">Save profile</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="panel">
+            <div class="panel-head">
+                <div>
+                    <h2>Email alerts</h2>
+                    <p class="muted small">After each scan (every 30 minutes) you get one email listing the new jobs it found. No new jobs, no email.</p>
+                </div>
+                <span th:class="${mailEnabled and user.emailAlerts} ? 'status on' : 'status off'"
+                      th:text="${mailEnabled and user.emailAlerts} ? 'On' : 'Off'">On</span>
+            </div>
+            <p class="flash bad small" th:unless="${mailEnabled}">Email isn't set up on this server yet, so alerts only appear
+                here. The admin needs to set MAIL_USERNAME and MAIL_PASSWORD.</p>
+            <form th:action="@{/settings}" method="post" class="form-foot">
+                <label class="toggle">
+                    <input type="checkbox" name="emailAlerts" value="true" th:checked="${user.emailAlerts}" onchange="this.form.submit()">
+                    <span class="track"></span>
+                    Email me new matches at <strong th:text="${user.email}">me@example.com</strong>
+                </label>
+                <noscript><button class="btn ghost small">Save</button></noscript>
+            </form>
+            <form th:if="${mailEnabled}" th:action="@{/settings/test-email}" method="post" class="mt">
+                <button class="btn ghost small">Send me a test email</button>
+            </form>
+        </section>
+
+        <section class="panel">
+            <div class="panel-head">
+                <div>
+                    <h2>Account</h2>
+                    <p class="muted small">You sign in with Google.</p>
+                </div>
+            </div>
+            <div class="account">
+                <img th:if="${user.pictureUrl != null}" th:src="${user.pictureUrl}" class="avatar lg" alt="" referrerpolicy="no-referrer">
+                <div>
+                    <div><strong th:text="${user.name} ?: ${user.email}">Alex Smith</strong></div>
+                    <div class="muted small" th:text="${user.email}">me@example.com</div>
+                </div>
+                <span class="spacer"></span>
+                <form th:action="@{/logout}" method="post"><button class="btn ghost small">Sign out</button></form>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

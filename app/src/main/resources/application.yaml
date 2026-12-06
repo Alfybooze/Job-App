@@ -1,0 +1,75 @@
+spring:
+  application:
+    name: jobradar
+
+  # --- Database (Postgres). `docker compose up -d` starts one that matches these defaults. ---
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/JobRadar}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    # Creates and updates tables from the entities. Fine for now; switch to Flyway before production.
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+  # --- Google login. Create an OAuth client at https://console.cloud.google.com/apis/credentials ---
+  # Authorized redirect URI: http://localhost:8080/login/oauth2/code/google
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
+            scope: openid, profile, email
+
+  # --- Spring AI: the starters are in the pom but unused. Claude is called directly through the
+  # Anthropic SDK instead; see jobradar.ai below. ---
+  ai:
+    model:
+      chat: none
+      embedding: none
+      embedding.text: none
+
+  # --- Email alerts. Off until the MAIL_USERNAME and MAIL_PASSWORD environment variables are set. ---
+  # Gmail by default: MAIL_USERNAME=you@gmail.com, MAIL_PASSWORD=<a Gmail App Password, not your normal password>.
+  # Defaults to port 465 with implicit SSL, because many networks block port 587.
+  # For a STARTTLS server instead, set MAIL_PORT=587, MAIL_SSL=false and MAIL_STARTTLS=true.
+  # For another provider also set MAIL_HOST.
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: 465
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      "[mail.smtp.auth]": true
+      "[mail.smtp.ssl.enable]": ${MAIL_SSL:true}
+      "[mail.smtp.starttls.enable]": ${MAIL_STARTTLS:false}
+      "[mail.smtp.starttls.required]": ${MAIL_STARTTLS:false}
+      # Give up on an unresponsive mail server after 10s instead of stalling the scan.
+      "[mail.smtp.connectiontimeout]": 10000
+      "[mail.smtp.timeout]": 10000
+      "[mail.smtp.writetimeout]": 10000
+
+# --- The bot ---
+jobradar:
+  # How often to check the job boards and email new matches (ISO-8601 duration). Company job sites and most
+  # boards are read on every scan; Remotive limits itself to every 6h (they ask for that) and Adzuna to 1h.
+  scan-interval: PT30M
+  initial-delay: PT30S
+  # When a new search is created, match it against postings fetched in this window.
+  match-lookback: P14D
+  # Optional: Adzuna covers many countries. Free key at https://developer.adzuna.com/
+  adzuna:
+    app-id: ${ADZUNA_APP_ID:}
+    app-key: ${ADZUNA_APP_KEY:}
+    country: ${ADZUNA_COUNTRY:gb}
+  mail:
+    # Sender address. Gmail only accepts the account's own address here.
+    from: ${MAIL_USERNAME:jobradar@localhost}
+  # AI match scoring with Claude (AiMatchReviewer). On when the ANTHROPIC_API_KEY environment variable is set.
+  ai:
+    model: claude-opus-5-5
+    # At most this many matches are sent to Claude per scan, to keep costs predictable.
+    max-reviews-per-run: 50

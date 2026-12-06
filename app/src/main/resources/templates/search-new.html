@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('New search')}"></head>
+<body>
+<div class="app">
+    <aside th:replace="~{layout :: sidebar}"></aside>
+
+    <main class="main narrow">
+        <header class="page-head">
+            <div>
+                <h1>New search</h1>
+                <p class="sub">Tell JobRadar what to look for and, optionally, which company job sites to watch.</p>
+            </div>
+        </header>
+
+        <th:block th:replace="~{layout :: flash}"></th:block>
+
+        <form th:action="@{/searches}" th:object="${searchForm}" method="post" class="panel form"
+              onsubmit="this.querySelector('button[type=submit]').classList.add('busy')">
+            <div class="field">
+                <label for="keyword-input">Keywords</label>
+                <!-- Sent comma-separated in this hidden field; the chips below edit it. -->
+                <input type="hidden" th:field="*{keywords}">
+                <div class="chip-input" id="keyword-box">
+                    <ul class="chip-items" aria-label="Added keywords"></ul>
+                    <input id="keyword-input" type="text" autocomplete="off" autofocus
+                           placeholder="Type a keyword and press Enter">
+                </div>
+                <span class="hint">e.g. <code>backend</code> <code>java</code> <code>spring boot</code>. A keyword in the job title counts more than one in the description.</span>
+                <span class="hint chip-error" role="alert" hidden></span>
+            </div>
+
+            <div class="field">
+                <label for="location-input">Location <span class="opt">recommended</span></label>
+                <input type="hidden" th:field="*{location}">
+                <div class="chip-input" id="location-box">
+                    <ul class="chip-items" aria-label="Added locations"></ul>
+                    <input id="location-input" type="text" autocomplete="off"
+                           placeholder="City, country or region, then Enter">
+                </div>
+                <span class="hint">On-site jobs must be in one of these places. Remote jobs open worldwide always count;
+                    remote jobs limited to a region (e.g. "Remote – US", "Europe only") count only if that region is listed here.
+                    Add your city, country and region, e.g. <code>Lagos</code> <code>Nigeria</code> <code>Africa</code> <code>EMEA</code>.</span>
+                <span class="hint chip-error" role="alert" hidden></span>
+            </div>
+
+            <div class="field">
+                <label for="excludeKeywords">Exclude <span class="opt">optional</span></label>
+                <input id="excludeKeywords" th:field="*{excludeKeywords}" placeholder="senior, php">
+            </div>
+
+            <div class="field-row">
+                <div class="field">
+                    <label for="matchMode">Match</label>
+                    <select id="matchMode" th:field="*{matchMode}">
+                        <option value="ANY">Any keyword</option>
+                        <option value="ALL">All keywords</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>&nbsp;</label>
+                    <label class="toggle"><input type="checkbox" th:field="*{remoteOnly}"><span class="track"></span> Remote only</label>
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="site-input">Job sites <span class="opt">optional · up to 5</span></label>
+                <!-- The links are sent one per line in this hidden field; the chips below edit it. -->
+                <input type="hidden" th:field="*{sites}">
+                <div class="chip-input" id="site-box">
+                    <ul class="chip-items" aria-label="Added job sites"></ul>
+                    <input id="site-input" type="text" inputmode="url" spellcheck="false" autocomplete="off"
+                           placeholder="Paste a link and press Enter">
+                </div>
+                <span class="hint">A company's careers page, or its Greenhouse, Lever or Ashby job board, e.g.
+                    <code>jobs.lever.co/palantir</code>. We check each link before saving. Leave empty to search the general job boards.</span>
+                <span class="hint chip-error" role="alert" hidden></span>
+            </div>
+
+            <div class="form-foot">
+                <span class="muted small">LinkedIn, Indeed and Google Careers can't be searched automatically; each saved search gets a LinkedIn link instead.</span>
+                <button type="submit" class="btn">
+                    <span class="label">Save search</span>
+                    <span class="spinner" aria-hidden="true"></span>
+                </button>
+            </div>
+        </form>
+    </main>
+</div>
+
+<script>
+    /*
+     * Turns a text input into a list of removable chips. The values live in a hidden form field, joined
+     * the way the server expects, so the server side doesn't know or care about the chips.
+     *   splitKeys: keys that turn the typed text into a chip (Enter always does).
+     *   parse(text): the values in a piece of typed or pasted text, cleaned up; throws an Error with a message if invalid.
+     */
+    function chipInput({ hiddenId, boxId, join, splitOn, splitKeys, max, maxChars, required, parse, label, noun, placeholder }) {
+        const hidden = document.getElementById(hiddenId);
+        const box = document.getElementById(boxId);
+        const list = box.querySelector('.chip-items');
+        const input = box.querySelector('input');
+        const error = box.parentElement.querySelector('.chip-error');
+        let items = hidden.value.split(splitOn).map(s => s.trim()).filter(Boolean);
+
+        const showError = msg => { error.textContent = msg; error.hidden = !msg; box.classList.toggle('invalid', !!msg); };
+
+        function render() {
+            list.replaceChildren(...items.map((value, i) => {
+                const li = document.createElement('li');
+                li.className = 'chip-item';
+                li.title = value;
+                const text = document.createElement('span');
+                text.textContent = label(value);
+                const x = document.createElement('button');
+                x.type = 'button';
+                x.className = 'chip-x';
+                x.setAttribute('aria-label', 'Remove ' + label(value));
+                x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+                x.addEventListener('mousedown', e => e.preventDefault());   // keep focus (and any typed text) in the input
+                x.addEventListener('click', () => { items.splice(i, 1); render(); showError(''); input.focus(); });
+                li.append(text, x);
+                return li;
+            }));
+            hidden.value = items.join(join);
+            const full = max && items.length >= max;
+            input.disabled = !!full;
+            input.placeholder = full ? 'Maximum of ' + max + ' ' + noun + 's reached'
+                : items.length ? 'Add another ' + noun : placeholder;
+            box.classList.toggle('full', !!full);
+        }
+
+        // Adds every value in the text. Returns true if all of it was added.
+        function add(text) {
+            let problem = '';
+            let values = [];
+            try { values = parse(text); } catch (err) { problem = err.message; }
+            for (const v of values) {
+                if (items.some(it => it.toLowerCase() === v.toLowerCase())) { problem = '"' + label(v) + '" is already added.'; continue; }
+                if (max && items.length >= max) { problem = 'You can add up to ' + max + ' ' + noun + 's.'; break; }
+                if (maxChars && [...items, v].join(join).length > maxChars) { problem = 'That\'s too many ' + noun + 's; remove some first.'; break; }
+                items.push(v);
+            }
+            render();
+            showError(problem);
+            return !problem;
+        }
+
+        const commit = () => { if (!input.value.trim()) return true; const ok = add(input.value); if (ok) input.value = ''; return ok; };
+
+        input.addEventListener('keydown', e => {
+            if (e.key === 'Enter' || (splitKeys.includes(e.key) && input.value.trim())) {
+                e.preventDefault();   // Enter here never submits the form
+                commit();
+            } else if (e.key === 'Backspace' && !input.value && items.length) {
+                items.pop(); render();
+            }
+        });
+        input.addEventListener('input', () => showError(''));
+        input.addEventListener('paste', e => {
+            const text = e.clipboardData.getData('text');
+            if (splitOn.test(text.trim())) {   // several values pasted at once
+                e.preventDefault();
+                commit(); add(text);
+            }
+        });
+        input.addEventListener('blur', commit);
+        box.addEventListener('click', e => { if (e.target === box || e.target === list) input.focus(); });
+
+        // On save, text still in the box counts too. Runs before the form's own onsubmit, which shows the spinner.
+        input.form.addEventListener('submit', e => {
+            let msg = '';
+            if (!commit()) msg = error.textContent;
+            else if (required && !items.length) msg = required;
+            if (msg) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                showError(msg);
+                input.focus();
+            }
+        }, true);
+
+        render();
+    }
+
+    chipInput({
+        hiddenId: 'keywords', boxId: 'keyword-box',
+        join: ', ', splitOn: /[\r\n,]+/, splitKeys: [','],
+        maxChars: 500, required: 'Add at least one keyword.',
+        noun: 'keyword', placeholder: 'Type a keyword and press Enter',
+        label: v => v,
+        parse: text => text.split(/[\r\n,]+/).map(s => s.trim().replace(/\s+/g, ' ')).filter(Boolean),
+    });
+
+    chipInput({
+        hiddenId: 'location', boxId: 'location-box',
+        join: ', ', splitOn: /[\r\n,;]+/, splitKeys: [',', ';'],
+        maxChars: 255,
+        noun: 'place', placeholder: 'City, country or region, then Enter',
+        label: v => v,
+        parse: text => text.split(/[\r\n,;]+/).map(s => s.trim().replace(/\s+/g, ' ')).filter(Boolean),
+    });
+
+    chipInput({
+        hiddenId: 'sites', boxId: 'site-box',
+        join: '\n', splitOn: /[\s,]+/, splitKeys: [',', ' '],
+        max: 5, maxChars: 2000,
+        noun: 'link', placeholder: 'Paste a link and press Enter',
+        // "jobs.lever.co/palantir" reads better than the full URL.
+        label: url => url.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, ''),
+        parse: text => text.split(/[\s,]+/).filter(Boolean).map(p => {
+            let url = null;
+            try { url = new URL(/^https?:\/\//i.test(p) ? p : 'https://' + p); } catch { }
+            if (!url || !url.hostname.includes('.')) throw new Error('"' + p + '" doesn\'t look like a link.');
+            return url.href.replace(/\/$/, '');
+        }),
+    });
+</script>
+</body>
+</html>
