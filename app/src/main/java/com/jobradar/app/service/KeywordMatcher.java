@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
@@ -34,10 +35,7 @@ public class KeywordMatcher {
         if (!sourceOk(search, posting)) {
             return Result.NO_MATCH;
         }
-        if (search.isRemoteOnly() && !posting.isRemote()) {
-            return Result.NO_MATCH;
-        }
-        if (!locationOk(search, posting)) {
+        if (!placeOk(search, posting)) {
             return Result.NO_MATCH;
         }
 
@@ -80,25 +78,36 @@ public class KeywordMatcher {
     }
 
     /**
-     * With no location on the search, any place is fine. Otherwise:
+     * Whether the job is somewhere the searcher can work.
      * <ul>
-     *   <li>a job whose location names one of the search's places matches, on-site or remote;</li>
-     *   <li>any other on-site job doesn't;</li>
-     *   <li>any other remote job matches only if it's open everywhere ("Remote", "Worldwide", no location).
-     *       "Remote - US" or "Europe only" is open only there, so it doesn't.</li>
+     *   <li>A job in one of the search's places matches, on-site or remote ("Lagos, Nigeria", "Remote, Nigeria",
+     *       or "Remote" with "must be based in Nigeria" in the description).</li>
+     *   <li>"Include remote" adds remote jobs with no location restriction ("Remote", "Worldwide").</li>
+     *   <li>With no places on the search: "Include remote" means only those unrestricted remote jobs;
+     *       without it, any job.</li>
      * </ul>
-     * Places match as whole words: "Lagos" matches "Lagos, Nigeria" but "UK" doesn't match "Ukraine".
+     * A remote job is limited to a place if its location says so ("Remote - US", "Europe") or, when the
+     * location doesn't name one ("Remote"), its description does ("must be based in the UK", "US only").
+     * Places match as whole words, in any of their usual spellings: "US" matches "United States" and "USA",
+     * "Lagos" matches "Lagos, Nigeria", and "UK" doesn't match "Ukraine".
      */
-    private boolean locationOk(JobSearch search, JobPosting posting) {
+    private boolean placeOk(JobSearch search, JobPosting posting) {
+        String where = normalize(posting.getLocation());
+        boolean remoteNoPlace = posting.isRemote() && openEverywhere(where);
+        Set<String> limits = remoteNoPlace ? Places.limitsIn(posting.getDescription()) : Set.of();
+        boolean openToAnyone = remoteNoPlace && limits.isEmpty();
+
+        if (search.isIncludeRemote() && openToAnyone) {
+            return true;
+        }
         List<String> wanted = search.locationList();
         if (wanted.isEmpty()) {
-            return true;
+            return !search.isIncludeRemote();
         }
-        String where = normalize(posting.getLocation());
-        if (wanted.stream().anyMatch(place -> contains(where, place))) {
-            return true;
+        if (remoteNoPlace) {
+            return Places.anyIn(wanted, limits);   // empty limits (open to anyone) only count with "Include remote"
         }
-        return posting.isRemote() && openEverywhere(where);
+        return wanted.stream().flatMap(place -> Places.aliasesOf(place).stream()).anyMatch(alias -> contains(where, alias));
     }
 
     /** Words that say how or whether a job is remote, rather than where. */

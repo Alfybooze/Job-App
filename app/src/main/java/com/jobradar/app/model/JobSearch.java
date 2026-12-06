@@ -46,12 +46,17 @@ public class JobSearch {
     private String excludeKeywords;
 
     /**
-     * Optional comma-separated places, e.g. "Lagos, Nigeria, Africa". On-site jobs must be in one of them;
-     * remote jobs pass unless they are only open in somewhere else (see KeywordMatcher).
+     * Optional comma-separated places, e.g. "Lagos, Nigeria, Africa". Jobs must be in one of them, on-site or
+     * remote ("Remote, Nigeria"), unless includeRemote lets in remote jobs open to any location (see KeywordMatcher).
      */
     private String location;
 
-    private boolean remoteOnly;
+    /**
+     * Also match remote jobs with no location restriction ("Remote", "Worldwide"). Stored in the column
+     * the old "remote only" setting used; a search that had it on now includes those jobs.
+     */
+    @Column(name = "remote_only")
+    private boolean includeRemote;
 
     /**
      * Company job boards to search, as comma-separated specs such as "greenhouse:anthropic, lever:palantir".
@@ -94,8 +99,8 @@ public class JobSearch {
             // LinkedIn takes a single place; the first one the user listed.
             url += "&location=" + URLEncoder.encode(locationList().get(0), StandardCharsets.UTF_8);
         }
-        if (remoteOnly) {
-            url += "&f_WT=2";
+        if (includeRemote && locationList().isEmpty()) {
+            url += "&f_WT=2";   // remote jobs only; with a place, LinkedIn can't also add remote jobs elsewhere
         }
         return url;
     }

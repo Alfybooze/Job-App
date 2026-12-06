@@ -49,7 +49,7 @@ class TemplateRenderTest {
         paused.setId(2L);
         paused.setUser(user);
         paused.setKeywords("kotlin");
-        paused.setRemoteOnly(true);
+        paused.setIncludeRemote(true);
         paused.setActive(false);
 
         List<JobMatch> matches = List.of(
@@ -68,8 +68,11 @@ class TemplateRenderTest {
                 "topMatches", matches, "hasSearches", true, "message", "Scan started. Refresh in a minute."));
         render("search-new", base, Map.of("page", "new-search", "searchForm", new SearchForm(),
                 "error", "\"https://www.linkedin.com/jobs\" is not a public job site JobRadar can search."));
+        render("search-new", base, Map.of("page", "new-search", "searchForm", new SearchForm(), "saving", true),
+                "search-new-saving");
         render("searches", base, Map.of("page", "searches", "searches", List.of(search, paused),
-                "sources", List.of("remotive", "arbeitnow", "remoteok")));
+                "sources", List.of("remotive", "arbeitnow", "remoteok"),
+                "message", "Search saved. 3 match your keywords.", "searchSaved", true));
         render("matches", base, Map.of("page", "matches", "matches", matches));
         render("settings", base, Map.of("page", "settings"));
         render("login", Map.of(), Map.of());

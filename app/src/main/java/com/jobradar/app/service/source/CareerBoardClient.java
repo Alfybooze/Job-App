@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.jobradar.app.model.JobPosting;
 import com.jobradar.app.service.source.CareerBoard.Platform;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
@@ -142,7 +143,7 @@ public class CareerBoardClient {
         } catch (HttpClientErrorException.NotFound e) {
             return Optional.empty();
         } catch (RestClientException e) {
-            log.warn("Reading {} failed: {}", board.spec(), e.getMessage());
+            log.warn("Reading {} failed: {}", board.spec(), NestedExceptionUtils.getMostSpecificCause(e).toString());
             return Optional.empty();
         }
     }

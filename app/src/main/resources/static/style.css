@@ -241,9 +241,10 @@ textarea { resize: vertical; line-height: 1.5; }
     content: ""; position: absolute; top: .2rem; left: .2rem; width: 1.13rem; height: 1.13rem; border-radius: 50%;
     background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s;
 }
-.toggle input:checked + .track { background: var(--accent); }
-.toggle input:checked + .track::after { transform: translateX(1.13rem); }
-.toggle input:focus-visible + .track { box-shadow: 0 0 0 .27rem color-mix(in srgb, var(--accent) 25%, transparent); }
+/* "~" rather than "+": Thymeleaf's th:field puts a hidden input between the checkbox and the track. */
+.toggle input:checked ~ .track { background: var(--accent); }
+.toggle input:checked ~ .track::after { transform: translateX(1.13rem); }
+.toggle input:focus-visible ~ .track { box-shadow: 0 0 0 .27rem color-mix(in srgb, var(--accent) 25%, transparent); }
 
 /* ===== Panels, flash, status ===== */
 
@@ -255,7 +256,17 @@ textarea { resize: vertical; line-height: 1.5; }
 .flash { padding: .8rem 1.07rem; border-radius: .8rem; font-weight: 500; border: 1px solid; }
 .flash.ok { background: var(--ok-soft); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
 .flash.bad { background: var(--bad-soft); color: var(--bad); border-color: color-mix(in srgb, var(--bad) 30%, transparent); }
+.flash.info { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
 .panel .flash { margin-bottom: .93rem; }
+
+/* A search save still running on the server (see search-new.html) */
+.saving-note { display: flex; align-items: center; gap: .67rem; }
+.saving-note .spinner {
+    width: 1.07rem; height: 1.07rem; flex: none; border-radius: 50%;
+    border: .13rem solid color-mix(in srgb, var(--accent) 30%, transparent); border-top-color: var(--accent);
+    animation: spin .7s linear infinite;
+}
+.form.is-saving .field, .form.is-saving .form-foot > span { opacity: .6; transition: opacity .2s; }
 
 .status { display: inline-flex; align-items: center; gap: .4rem; font-size: .78rem; font-weight: 650; padding: .2rem .67rem; border-radius: 99px; white-space: nowrap; }
 .status::before { content: ""; width: .47rem; height: .47rem; border-radius: 50%; background: currentColor; }

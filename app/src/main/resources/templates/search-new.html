@@ -15,7 +15,16 @@
 
         <th:block th:replace="~{layout :: flash}"></th:block>
 
-        <form th:action="@{/searches}" th:object="${searchForm}" method="post" class="panel form"
+        <div class="flash info saving-note" role="status" th:if="${saving}">
+            <span class="spinner" aria-hidden="true"></span>
+            Still saving your last search: checking its job sites. This page updates when it's done.
+        </div>
+
+        <form id="search-form" th:action="@{/searches}" th:object="${searchForm}" method="post" class="panel form"
+              th:data-saving="${saving == true}"
+              th:data-from-server="${formFromServer == true}"
+              th:data-status-url="@{/searches/new/status}"
+              th:data-draft-key="${'jobradar:search-draft:' + user.id}"
               onsubmit="this.querySelector('button[type=submit]').classList.add('busy')">
             <div class="field">
                 <label for="keyword-input">Keywords</label>
@@ -38,8 +47,8 @@
                     <input id="location-input" type="text" autocomplete="off"
                            placeholder="City, country or region, then Enter">
                 </div>
-                <span class="hint">On-site jobs must be in one of these places. Remote jobs open worldwide always count;
-                    remote jobs limited to a region (e.g. "Remote – US", "Europe only") count only if that region is listed here.
+                <span class="hint">Jobs must be in one of these places, on-site or remote (e.g. "Remote, Nigeria").
+                    Remote jobs open to any location are added with the switch below.
                     Add your city, country and region, e.g. <code>Lagos</code> <code>Nigeria</code> <code>Africa</code> <code>EMEA</code>.</span>
                 <span class="hint chip-error" role="alert" hidden></span>
             </div>
@@ -59,7 +68,7 @@
                 </div>
                 <div class="field">
                     <label>&nbsp;</label>
-                    <label class="toggle"><input type="checkbox" th:field="*{remoteOnly}"><span class="track"></span> Remote only</label>
+                    <label class="toggle"><input type="checkbox" th:field="*{includeRemote}"><span class="track"></span> Include remote jobs open to any location</label>
                 </div>
             </div>
 
@@ -123,6 +132,7 @@
                 return li;
             }));
             hidden.value = items.join(join);
+            hidden.dispatchEvent(new Event('change', { bubbles: true }));   // so the draft below is saved
             const full = max && items.length >= max;
             input.disabled = !!full;
             input.placeholder = full ? 'Maximum of ' + max + ' ' + noun + 's reached'
@@ -183,6 +193,38 @@
         render();
     }
 
+    /*
+     * A draft of the form, kept in this browser tab, so moving to another page and back doesn't lose what
+     * was typed. Cleared when a search is saved (searches.html). If the server sent the form back (a site
+     * failed its check), the server's copy wins. This runs before the chips are built from the hidden fields.
+     */
+    const form = document.getElementById('search-form');
+    const DRAFT_FIELDS = ['keywords', 'location', 'sites', 'excludeKeywords', 'matchMode', 'includeRemote'];
+    const field = name => form.elements.namedItem(name);
+
+    function saveDraft() {
+        const draft = {};
+        for (const name of DRAFT_FIELDS) {
+            const el = field(name);
+            draft[name] = el.type === 'checkbox' ? el.checked : el.value;
+        }
+        try { sessionStorage.setItem(form.dataset.draftKey, JSON.stringify(draft)); } catch { /* storage full or off */ }
+    }
+
+    function restoreDraft() {
+        let draft = null;
+        try { draft = JSON.parse(sessionStorage.getItem(form.dataset.draftKey)); } catch { }
+        if (!draft) return;
+        for (const name of DRAFT_FIELDS) {
+            const el = field(name);
+            if (!(name in draft)) continue;
+            if (el.type === 'checkbox') el.checked = !!draft[name];
+            else el.value = draft[name];
+        }
+    }
+
+    if (form.dataset.fromServer !== 'true') restoreDraft();
+
     chipInput({
         hiddenId: 'keywords', boxId: 'keyword-box',
         join: ', ', splitOn: /[\r\n,]+/, splitKeys: [','],
@@ -215,6 +257,32 @@
             return url.href.replace(/\/$/, '');
         }),
     });
+
+    saveDraft();
+    form.addEventListener('input', saveDraft);
+    form.addEventListener('change', saveDraft);
+
+    // Back button: the browser may show this page from its cache, frozen mid-save. Load it fresh instead.
+    window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+
+    /*
+     * A save that was still checking sites when the user left the page carries on on the server. Show the
+     * form as busy and ask the server every two seconds; when it's done, reload: the page then shows the
+     * error, or forwards to Your searches with the result.
+     */
+    if (form.dataset.saving === 'true') {
+        form.classList.add('is-saving');
+        form.querySelector('button[type=submit]').classList.add('busy');
+        for (const el of form.elements) el.disabled = true;
+        const check = async () => {
+            try {
+                const res = await fetch(form.dataset.statusUrl, { headers: { Accept: 'application/json' } });
+                if (res.ok && (await res.json()).status !== 'SAVING') { location.reload(); return; }
+            } catch { /* offline for a moment: try again */ }
+            setTimeout(check, 2000);
+        };
+        setTimeout(check, 2000);
+    }
 </script>
 </body>
 </html>

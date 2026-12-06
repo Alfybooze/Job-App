@@ -5,11 +5,13 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+import java.io.Serializable;
 import java.util.Arrays;
 import java.util.List;
 
+/** Serializable because a rejected form is kept in the session (see SearchSaveState). */
 @Data
-public class SearchForm {
+public class SearchForm implements Serializable {
 
     @NotBlank(message = "Enter at least one keyword")
     @Size(max = 500)
@@ -21,7 +23,7 @@ public class SearchForm {
     @Size(max = 255)
     private String location;
 
-    private boolean remoteOnly;
+    private boolean includeRemote;
 
     /** Optional job site links, one per line (or comma-separated). Each is checked before the search is saved. */
     @Size(max = 2000)

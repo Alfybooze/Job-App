@@ -16,6 +16,7 @@ import com.jobradar.app.service.source.JobSource;
 import com.jobradar.app.model.AppUser;
 import com.jobradar.app.repository.AppUserRepository;
 import com.jobradar.app.service.CurrentUserService;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -30,12 +31,14 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.time.Duration;
@@ -79,17 +82,41 @@ public class DashboardController {
     }
 
     @GetMapping("/searches/new")
-    public String newSearch(@AuthenticationPrincipal OidcUser principal, Model model) {
+    public String newSearch(@AuthenticationPrincipal OidcUser principal, Model model, HttpSession session) {
+        SearchSaveState save = SearchSaveState.get(session);
+        if (save != null && save.status() == SearchSaveState.Status.SAVED) {
+            return "redirect:/searches";   // finished while the user was away; that page shows the result
+        }
         prepare(principal, model, "new-search");
-        if (!model.containsAttribute("searchForm")) {
+        if (save != null && save.status() == SearchSaveState.Status.FAILED) {
+            model.addAttribute("error", save.error());
+            model.addAttribute("searchForm", save.form());
+            model.addAttribute("formFromServer", true);
+            SearchSaveState.clear(session);
+        } else {
+            model.addAttribute("saving", save != null);   // still checking sites: the page shows it and waits
             model.addAttribute("searchForm", new SearchForm());
         }
         return "search-new";
     }
 
+    /** Polled by the New search page while a save is in progress. */
+    @GetMapping("/searches/new/status")
+    @ResponseBody
+    public Map<String, String> saveStatus(HttpSession session) {
+        SearchSaveState save = SearchSaveState.get(session);
+        return Map.of("status", save == null ? "NONE" : save.status().name());
+    }
+
     @GetMapping("/searches")
-    public String searchList(@AuthenticationPrincipal OidcUser principal, Model model) {
+    public String searchList(@AuthenticationPrincipal OidcUser principal, Model model, HttpSession session) {
         AppUser user = prepare(principal, model, "searches");
+        SearchSaveState save = SearchSaveState.get(session);
+        if (save != null && save.status() == SearchSaveState.Status.SAVED) {
+            model.addAttribute("message", save.message());
+            model.addAttribute("searchSaved", true);   // lets the page clear the browser's form draft
+            SearchSaveState.clear(session);
+        }
         model.addAttribute("searches", searches.findByUserOrderByCreatedAtDesc(user));
         model.addAttribute("sources", sources.stream().filter(JobSource::isEnabled).map(JobSource::name).toList());
         return "searches";
@@ -133,16 +160,30 @@ public class DashboardController {
 
     // --- Actions ---
 
+    /**
+     * Saves a search. The outcome goes in the session rather than in flash attributes: checking sites can
+     * take a while, and if the user leaves the page meanwhile, this still runs to the end and the New search
+     * page picks the outcome up when they come back (see SearchSaveState).
+     */
     @PostMapping("/searches")
     public String create(@AuthenticationPrincipal OidcUser principal,
-                         @Valid @ModelAttribute SearchForm form, BindingResult errors,
-                         RedirectAttributes redirect) {
+                         @Valid @ModelAttribute SearchForm form, BindingResult errors, HttpSession session) {
+        SearchSaveState.saving(session);
+        try {
+            return saveSearch(principal, form, errors, session);
+        } catch (RuntimeException e) {
+            log.warn("Saving a search failed", e);
+            return rejectForm(form, "Something went wrong saving the search. Please try again.", session);
+        }
+    }
+
+    private String saveSearch(OidcUser principal, SearchForm form, BindingResult errors, HttpSession session) {
         if (errors.hasErrors()) {
-            return rejectForm(form, errors.getAllErrors().getFirst().getDefaultMessage(), redirect);
+            return rejectForm(form, errors.getAllErrors().getFirst().getDefaultMessage(), session);
         }
         List<String> links = form.siteLinks();
         if (links.size() > MAX_SITES) {
-            return rejectForm(form, "Add at most " + MAX_SITES + " job sites per search.", redirect);
+            return rejectForm(form, "Add at most " + MAX_SITES + " job sites per search.", session);
         }
 
         // Check every site before saving anything: each must be a public job board we can read.
@@ -151,7 +192,7 @@ public class DashboardController {
             try {
                 checked.add(boardClient.resolve(link));
             } catch (CareerBoardClient.UnsupportedSiteException e) {
-                return rejectForm(form, e.getMessage(), redirect);
+                return rejectForm(form, e.getMessage(), session);
             }
         }
 
@@ -161,7 +202,7 @@ public class DashboardController {
         search.setKeywords(form.getKeywords().trim());
         search.setExcludeKeywords(form.getExcludeKeywords());
         search.setLocation(form.getLocation() == null ? null : form.getLocation().trim());
-        search.setRemoteOnly(form.isRemoteOnly());
+        search.setIncludeRemote(form.isIncludeRemote());
         search.setMatchMode(form.getMatchMode());
         search.setSites(checked.isEmpty() ? null : checked.stream()
                 .map(c -> c.board().spec()).distinct().collect(Collectors.joining(", ")));
@@ -173,13 +214,13 @@ public class DashboardController {
         scanner.scanAsync();
 
         if (checked.isEmpty()) {
-            redirect.addFlashAttribute("message", "Search saved. " + existing
+            SearchSaveState.saved(session, "Search saved. " + existing
                     + " existing jobs matched; scanning job boards now, so refresh in a minute for more.");
         } else {
             String boards = checked.stream()
                     .map(c -> c.board().label() + ": " + c.jobs().size() + " open jobs")
                     .collect(Collectors.joining("; "));
-            redirect.addFlashAttribute("message", "Search saved. Checked " + boards + ". "
+            SearchSaveState.saved(session, "Search saved. Checked " + boards + ". "
                     + existing + " match your keywords.");
         }
         return "redirect:/searches";
@@ -188,9 +229,8 @@ public class DashboardController {
     private static final int MAX_SITES = 5;
 
     /** Shows an error and keeps what the user typed in the form. */
-    private static String rejectForm(SearchForm form, String error, RedirectAttributes redirect) {
-        redirect.addFlashAttribute("error", error);
-        redirect.addFlashAttribute("searchForm", form);
+    private static String rejectForm(SearchForm form, String error, HttpSession session) {
+        SearchSaveState.failed(session, error, form);
         return "redirect:/searches/new";
     }
 

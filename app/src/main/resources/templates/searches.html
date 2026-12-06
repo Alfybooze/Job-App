@@ -37,7 +37,7 @@
                     <div th:unless="${s.excludeList().isEmpty()}"><dt>Excluding</dt><dd th:text="${#strings.listJoin(s.excludeList(), ', ')}">php</dd></div>
                     <div><dt>Match</dt><dd th:text="${s.matchMode.name() == 'ALL'} ? 'All keywords' : 'Any keyword'">Any</dd></div>
                     <div th:if="${s.location != null and !s.location.isBlank()}"><dt>Location</dt><dd th:text="${s.location}">London</dd></div>
-                    <div th:if="${s.remoteOnly}"><dt>Remote</dt><dd>Remote only</dd></div>
+                    <div th:if="${s.includeRemote}"><dt>Remote</dt><dd>Plus remote jobs open anywhere</dd></div>
                     <div><dt>Sites</dt>
                         <dd th:if="${s.boardList().isEmpty()}">General job boards</dd>
                         <dd th:unless="${s.boardList().isEmpty()}">
@@ -61,6 +61,11 @@
         <p class="muted small footnote">General job boards: <span th:text="${#strings.listJoin(sources, ', ')}"></span>.</p>
     </main>
 </div>
+
+<!-- The search was just saved, so the New search form's draft is no longer needed. -->
+<script th:if="${searchSaved}" th:inline="javascript">
+    try { sessionStorage.removeItem(/*[[${'jobradar:search-draft:' + user.id}]]*/ ''); } catch { }
+</script>
 
 <dialog id="confirm-delete" class="modal" aria-labelledby="confirm-title" aria-describedby="confirm-text">
   <div class="modal-body">
