@@ -393,6 +393,30 @@ textarea { resize: vertical; line-height: 1.5; }
     .modal[open], .modal.closing, .modal::backdrop, .modal.closing::backdrop { animation-duration: .01s; }
 }
 
+/* ===== Floating "Create search" button on the dashboard (phones only, shown in the 820px media query) ===== */
+
+.fab {
+    display: none;
+    position: fixed; left: 50%; bottom: calc(1.2rem + env(safe-area-inset-bottom)); z-index: 20;
+    align-items: center; gap: .5rem;
+    padding: .85rem 1.4rem; border-radius: 99px;
+    background: linear-gradient(135deg, var(--btn-1), var(--btn-2)); color: #fff;
+    font-weight: 600; white-space: nowrap;
+    box-shadow: 0 .6rem 1.6rem rgba(79, 70, 229, .45);
+    transform: translateX(-50%);
+    transition: transform .3s ease, opacity .3s ease;
+    animation: fab-in .4s ease both;
+}
+.fab:hover { text-decoration: none; }
+.fab svg { width: 1.2rem; height: 1.2rem; stroke-width: 2.4; }
+.fab.fab-hidden { opacity: 0; transform: translate(-50%, 150%); pointer-events: none; }
+@keyframes fab-in { from { opacity: 0; transform: translate(-50%, 150%); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .fab { transition: opacity .2s; animation: none; }
+    .fab.fab-hidden { transform: translateX(-50%); }
+}
+
 /* ===== Settings ===== */
 
 .account { display: flex; align-items: center; gap: .93rem; flex-wrap: wrap; }
@@ -455,6 +479,8 @@ body.login {
     .nav a.active::before { display: none; }
     .signout { display: none; }
     .main { padding: 1.6rem 1.2rem 3.2rem; gap: 1.2rem; }
+    .fab { display: inline-flex; }
+    body:has(.fab) .main { padding-bottom: 6rem; } /* room so the button never covers the last match */
     .field-row { grid-template-columns: 1fr; }
     .page-head { align-items: flex-start; }
     h1 { font-size: 1.5rem; }

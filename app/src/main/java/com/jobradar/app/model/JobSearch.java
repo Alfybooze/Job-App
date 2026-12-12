@@ -37,11 +37,11 @@ public class JobSearch {
     @ManyToOne(optional = false)
     private AppUser user;
 
-    /** Comma-separated, e.g. "backend, java, spring boot". */
+    /** Comma-separated, e.g. "backend, python, java, spring boot, django". */
     @Column(nullable = false, length = 500)
     private String keywords;
 
-    /** Comma-separated words that disqualify a posting, e.g. "senior, php". */
+    /** Comma-separated words that disqualify a posting, e.g. "php, pascal, C". */
     @Column(length = 500)
     private String excludeKeywords;
 

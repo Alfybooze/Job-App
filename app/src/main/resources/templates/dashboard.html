@@ -69,5 +69,30 @@
         </section>
     </main>
 </div>
+
+<!-- Phones only (see .fab in style.css): a floating "Create search" button that fades down while scrolling down. -->
+<a th:href="@{/searches/new}" class="fab" id="fab-new-search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    new search
+</a>
+<script>
+    (() => {
+        const fab = document.getElementById('fab-new-search');
+        let lastY = window.scrollY, ticking = false;
+        window.addEventListener('scroll', () => {
+            if (ticking) return;
+            ticking = true;
+            requestAnimationFrame(() => {
+                const y = window.scrollY;
+                // Ignore tiny movements; hide on the way down, bring it back on the way up or near the top.
+                if (Math.abs(y - lastY) > 6) {
+                    fab.classList.toggle('fab-hidden', y > lastY && y > 60);
+                    lastY = y;
+                }
+                ticking = false;
+            });
+        }, { passive: true });
+    })();
+</script>
 </body>
 </html>
