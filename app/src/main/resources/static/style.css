@@ -227,6 +227,24 @@ textarea { resize: vertical; line-height: 1.5; }
 .chip-input input:disabled { cursor: not-allowed; }
 .chip-input.full input::placeholder { color: var(--muted); font-style: italic; }
 .chip-error { color: var(--bad); }
+/* Suggested job boards under the Job sites field (search-new.html) */
+.site-suggest { display: grid; gap: .5rem; margin-top: .27rem; }
+.suggest-group { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.suggest-label { font-size: .75rem; font-weight: 600; color: var(--text-2); min-width: 8.5rem; }
+.suggest {
+    display: inline-flex; align-items: center; gap: .3rem;
+    padding: .27rem .75rem; border-radius: 99px;
+    border: 1px dashed var(--border); background: var(--surface); color: var(--text-2);
+    font: inherit; font-size: .8rem; font-weight: 550; cursor: pointer;
+    transition: border-color .15s, color .15s, background .15s;
+}
+.suggest::before { content: "+"; font-weight: 700; color: var(--accent); }
+.suggest:hover:not(:disabled) { border-color: var(--accent); border-style: solid; color: var(--accent); }
+.suggest:focus-visible { outline: none; box-shadow: 0 0 0 .15rem var(--accent); }
+.suggest:disabled { cursor: default; opacity: .5; }
+.suggest.added { opacity: 1; background: var(--accent-soft); color: var(--accent); border: 1px solid transparent; }
+.suggest.added::before { content: "✓"; }
+@media (max-width: 520px) { .suggest-label { min-width: 100%; } }
 .hint code { font-size: .8rem; padding: .05rem .35rem; border-radius: .3rem; background: var(--surface-2); border: 1px solid var(--border); }
 @keyframes chip-in { from { opacity: 0; transform: scale(.9); } }
 

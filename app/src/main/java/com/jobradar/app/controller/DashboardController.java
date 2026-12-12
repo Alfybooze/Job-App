@@ -11,6 +11,7 @@ import com.jobradar.app.service.JobScanService;
 import com.jobradar.app.service.JobStore;
 import com.jobradar.app.model.JobSearch;
 import com.jobradar.app.repository.JobSearchRepository;
+import com.jobradar.app.service.source.CareerBoard;
 import com.jobradar.app.service.source.CareerBoardClient;
 import com.jobradar.app.service.source.JobSource;
 import com.jobradar.app.model.AppUser;
@@ -87,7 +88,8 @@ public class DashboardController {
         if (save != null && save.status() == SearchSaveState.Status.SAVED) {
             return "redirect:/searches";   // finished while the user was away; that page shows the result
         }
-        prepare(principal, model, "new-search");
+        AppUser user = prepare(principal, model, "new-search");
+        model.addAttribute("recentBoards", recentBoards(user));
         if (save != null && save.status() == SearchSaveState.Status.FAILED) {
             model.addAttribute("error", save.error());
             model.addAttribute("searchForm", save.form());
@@ -98,6 +100,17 @@ public class DashboardController {
             model.addAttribute("searchForm", new SearchForm());
         }
         return "search-new";
+    }
+
+    private static final int MAX_RECENT_BOARDS = 6;
+
+    /** The job boards on the user's searches, most recently used first, without repeats. */
+    private List<CareerBoard> recentBoards(AppUser user) {
+        return searches.findByUserOrderByCreatedAtDesc(user).stream()
+                .flatMap(s -> s.boardList().stream())
+                .distinct()
+                .limit(MAX_RECENT_BOARDS)
+                .toList();
     }
 
     /** Polled by the New search page while a save is in progress. */

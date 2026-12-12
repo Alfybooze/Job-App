@@ -47,7 +47,7 @@
                     <input id="location-input" type="text" autocomplete="off"
                            placeholder="City, country or region, then Enter">
                 </div>
-                <span class="hint">Jobs must be in one of these places, on-site or remote (e.g. "Remote, Nigeria").
+                <span class="hint">Jobs must be either on-site, remote or both(e.g. "Remote, Nigeria").
                     Remote jobs open to any location are added with the switch below.
                     Add your city, country and region, e.g. <code>Lagos</code> <code>Nigeria</code> <code>Africa</code> <code>EMEA</code>.</span>
                 <span class="hint chip-error" role="alert" hidden></span>
@@ -65,6 +65,8 @@
                         <option value="ANY">Any keyword</option>
                         <option value="ALL">All keywords</option>
                     </select>
+                    <span class="hint"><strong>Any keyword</strong>: a job matches if it mentions at least one of your keywords, so you get more results.
+                        <strong>All keywords</strong>: a job must mention every keyword, so you get fewer but closer and more accurate matches.</span>
                 </div>
                 <div class="field">
                     <label>&nbsp;</label>
@@ -84,6 +86,51 @@
                 <span class="hint">A company's careers page, or its Greenhouse, Lever or Ashby job board, e.g.
                     <code>jobs.lever.co/palantir</code>. We check each link before saving. Leave empty to search the general job boards.</span>
                 <span class="hint chip-error" role="alert" hidden></span>
+
+                <!-- Suggested public job boards: open to everyone, no login, and readable by the scanner. -->
+                <div class="site-suggest" id="site-suggest">
+                    <span class="hint">Suggestions (open job boards, no login needed). Tap to add:</span>
+                    <div class="suggest-group" th:unless="${recentBoards.isEmpty()}">
+                        <span class="suggest-label">Last used</span>
+                        <button type="button" class="suggest" th:each="b : ${recentBoards}"
+                                th:data-url="${b.pageUrl()}" th:title="${b.label()}"
+                                th:text="${b.slug()}">stripe</button>
+                    </div>
+                    <div class="suggest-group">
+                        <span class="suggest-label">Remote-friendly</span>
+                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/gitlab">GitLab</button>
+                        <button type="button" class="suggest" data-url="https://jobs.ashbyhq.com/supabase">Supabase</button>
+                        <button type="button" class="suggest" data-url="https://jobs.ashbyhq.com/posthog">PostHog</button>
+                        <button type="button" class="suggest" data-url="https://jobs.ashbyhq.com/zapier">Zapier</button>
+                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/elastic">Elastic</button>
+                    </div>
+                    <div class="suggest-group">
+                        <span class="suggest-label">Africa</span>
+                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/moniepoint">Moniepoint</button>
+                    </div>
+                    <div class="suggest-group">
+                        <span class="suggest-label">Tech &amp; AI</span>
+                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/anthropic">Anthropic</button>
+                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/stripe">Stripe</button>
+                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/cloudflare">Cloudflare</button>
+                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/databricks">Databricks</button>
+                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/datadog">Datadog</button>
+                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/figma">Figma</button>
+                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/mongodb">MongoDB</button>
+                        <button type="button" class="suggest" data-url="https://jobs.ashbyhq.com/linear">Linear</button>
+                        <button type="button" class="suggest" data-url="https://jobs.ashbyhq.com/replit">Replit</button>
+                        <button type="button" class="suggest" data-url="https://jobs.lever.co/palantir">Palantir</button>
+                    </div>
+                    <div class="suggest-group">
+                        <span class="suggest-label">Fintech &amp; consumer</span>
+                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/coinbase">Coinbase</button>
+                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/robinhood">Robinhood</button>
+                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/airbnb">Airbnb</button>
+                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/reddit">Reddit</button>
+                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/duolingo">Duolingo</button>
+                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/discord">Discord</button>
+                    </div>
+                </div>
             </div>
 
             <div class="form-foot">
@@ -104,7 +151,7 @@
      *   splitKeys: keys that turn the typed text into a chip (Enter always does).
      *   parse(text): the values in a piece of typed or pasted text, cleaned up; throws an Error with a message if invalid.
      */
-    function chipInput({ hiddenId, boxId, join, splitOn, splitKeys, max, maxChars, required, parse, label, noun, placeholder }) {
+    function chipInput({ hiddenId, boxId, join, splitOn, splitKeys, max, maxChars, required, parse, label, noun, placeholder, onChange }) {
         const hidden = document.getElementById(hiddenId);
         const box = document.getElementById(boxId);
         const list = box.querySelector('.chip-items');
@@ -138,6 +185,7 @@
             input.placeholder = full ? 'Maximum of ' + max + ' ' + noun + 's reached'
                 : items.length ? 'Add another ' + noun : placeholder;
             box.classList.toggle('full', !!full);
+            if (onChange) onChange(items, !!full);
         }
 
         // Adds every value in the text. Returns true if all of it was added.
@@ -191,6 +239,7 @@
         }, true);
 
         render();
+        return { add };
     }
 
     /*
@@ -243,7 +292,18 @@
         parse: text => text.split(/[\r\n,;]+/).map(s => s.trim().replace(/\s+/g, ' ')).filter(Boolean),
     });
 
-    chipInput({
+    // Suggested job boards: tap to add. A suggestion already added is marked; all are disabled once 5 links are in.
+    const suggestions = [...document.querySelectorAll('#site-suggest .suggest')];
+    const sites = chipInput({
+        onChange: (items, full) => {
+            const added = new Set(items.map(v => v.toLowerCase()));
+            for (const b of suggestions) {
+                const isAdded = added.has(b.dataset.url.toLowerCase());
+                b.classList.toggle('added', isAdded);
+                b.setAttribute('aria-pressed', isAdded);
+                b.disabled = isAdded || full;
+            }
+        },
         hiddenId: 'sites', boxId: 'site-box',
         join: '\n', splitOn: /[\s,]+/, splitKeys: [',', ' '],
         max: 5, maxChars: 2000,
@@ -257,6 +317,7 @@
             return url.href.replace(/\/$/, '');
         }),
     });
+    for (const b of suggestions) b.addEventListener('click', () => sites.add(b.dataset.url));
 
     saveDraft();
     form.addEventListener('input', saveDraft);
