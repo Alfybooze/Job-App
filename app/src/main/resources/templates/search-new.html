@@ -22,94 +22,149 @@
             Still saving your last search: checking its job sites. This page updates when it's done.
         </div>
 
-        <form id="search-form" th:action="@{/searches}" th:object="${searchForm}" method="post" class="panel form"
+        <form id="search-form" th:action="@{/searches}" th:object="${searchForm}" method="post" class="form search-form"
               th:data-saving="${saving == true}"
               th:data-from-server="${formFromServer == true}"
               th:data-status-url="@{/searches/new/status}"
               th:data-draft-key="${searchForm.editing} ? '' : ${'jobradar:search-draft:' + user.id}"
               onsubmit="this.querySelector('button[type=submit]').classList.add('busy')">
             <input type="hidden" th:field="*{editId}">
-            <div class="field">
-                <label for="keyword-input">Keywords</label>
-                <!-- Sent comma-separated in this hidden field; the chips below edit it. -->
-                <input type="hidden" th:field="*{keywords}">
-                <div class="chip-input" id="keyword-box">
-                    <ul class="chip-items" aria-label="Added keywords"></ul>
-                    <input id="keyword-input" type="text" autocomplete="off" autofocus
-                           placeholder="Type a keyword and press Enter">
-                </div>
-                <span class="hint">e.g. <code>backend</code> <code>python</code> <code>django</code>. A keyword in the job title counts more than one in the description.</span>
-                <span class="hint chip-error" role="alert" hidden></span>
-            </div>
 
-            <div class="field">
-                <label for="location-input">Location <span class="opt">recommended</span></label>
-                <input type="hidden" th:field="*{location}">
-                <div class="chip-input" id="location-box">
-                    <ul class="chip-items" aria-label="Added locations"></ul>
-                    <input id="location-input" type="text" autocomplete="off"
-                           placeholder="City, country or region, then Enter">
-                </div>
-                <span class="hint">Jobs must be either on-site, remote or both(e.g. "Remote, Nigeria").
-                    Remote jobs open to any location are added with the switch below.
-                    Add your city, country and region, e.g. <code>Lagos</code> <code>Nigeria</code> <code>Africa</code> <code>EMEA</code>.</span>
-                <span class="hint chip-error" role="alert" hidden></span>
-            </div>
+            <!-- 1. What -->
+            <section class="form-card">
+                <header class="form-card-head">
+                    <span class="step" aria-hidden="true">1</span>
+                    <div>
+                        <h2>What you're looking for</h2>
+                        <p class="hint">A keyword in the job title counts more than one in the description.</p>
+                    </div>
+                </header>
 
-            <div class="field">
-                <label for="excludeKeywords">Exclude <span class="opt">optional</span></label>
-                <input id="excludeKeywords" th:field="*{excludeKeywords}" placeholder="senior, php">
-            </div>
-
-            <div class="field-row">
                 <div class="field">
-                    <label for="matchMode">Match</label>
-                    <select id="matchMode" th:field="*{matchMode}">
-                        <option value="ANY">Any keyword</option>
-                        <option value="ALL">All keywords</option>
-                    </select>
-                    <span class="hint"><strong>Any keyword</strong>: a job matches if it mentions at least one of your keywords, so you get more results.
-                        <strong>All keywords</strong>: a job must mention every keyword, so you get fewer but closer and more accurate matches.</span>
+                    <label for="keyword-input">Keywords</label>
+                    <!-- Sent comma-separated in this hidden field; the chips below edit it. -->
+                    <input type="hidden" th:field="*{keywords}">
+                    <div class="chip-input" id="keyword-box">
+                        <ul class="chip-items" aria-label="Added keywords"></ul>
+                        <input id="keyword-input" type="text" autocomplete="off" autofocus
+                               placeholder="Type a keyword and press Enter">
+                    </div>
+                    <span class="hint">e.g. <code>backend</code> <code>python</code> <code>django</code></span>
+                    <span class="hint chip-error" role="alert" hidden></span>
                 </div>
-                <div class="field">
-                    <label>&nbsp;</label>
-                    <label class="toggle"><input type="checkbox" th:field="*{includeRemote}"><span class="track"></span> Include remote jobs open to any location</label>
-                </div>
-            </div>
 
-            <div class="field">
-                <label for="site-input">Job sites <span class="opt">optional · up to 5</span></label>
-                <!-- The links are sent one per line in this hidden field; the chips below edit it. -->
-                <input type="hidden" th:field="*{sites}">
-                <div class="chip-input" id="site-box">
-                    <ul class="chip-items" aria-label="Added job sites"></ul>
-                    <input id="site-input" type="text" inputmode="url" spellcheck="false" autocomplete="off"
-                           placeholder="Paste a link and press Enter">
+                <div class="field">
+                    <span class="field-label" id="match-label">Match</span>
+                    <div class="segmented" role="radiogroup" aria-labelledby="match-label">
+                        <label class="seg">
+                            <input type="radio" th:field="*{matchMode}" value="ANY">
+                            <span class="seg-body"><strong>Any keyword</strong><small>More results: a job needs at least one keyword</small></span>
+                        </label>
+                        <label class="seg">
+                            <input type="radio" th:field="*{matchMode}" value="ALL">
+                            <span class="seg-body"><strong>All keywords</strong><small>Fewer, closer matches: a job needs every keyword</small></span>
+                        </label>
+                    </div>
                 </div>
-                <span class="hint">A company's careers page, or its Greenhouse, Lever or Ashby job board, e.g.
-                    <code>jobs.lever.co/palantir</code>. We check each link before saving. Leave empty to search the general job boards.</span>
-                <span class="hint chip-error" role="alert" hidden></span>
+
+                <div class="field">
+                    <label for="excludeKeywords">Exclude <span class="opt">optional</span></label>
+                    <input id="excludeKeywords" th:field="*{excludeKeywords}" placeholder="senior, php">
+                    <span class="hint">Jobs that mention any of these words are skipped.</span>
+                </div>
+            </section>
+
+            <!-- 2. Where -->
+            <section class="form-card">
+                <header class="form-card-head">
+                    <span class="step" aria-hidden="true">2</span>
+                    <div>
+                        <h2>Where you want to work</h2>
+                        <p class="hint">Jobs must be on-site or remote in one of these places, e.g. "Remote, Nigeria".</p>
+                    </div>
+                </header>
+
+                <div class="field">
+                    <label for="location-input">Location <span class="opt">recommended</span></label>
+                    <input type="hidden" th:field="*{location}">
+                    <div class="chip-input" id="location-box">
+                        <ul class="chip-items" aria-label="Added locations"></ul>
+                        <input id="location-input" type="text" autocomplete="off"
+                               placeholder="City, country or region, then Enter">
+                    </div>
+                    <span class="hint">Add your city, country and region, e.g. <code>Lagos</code> <code>Nigeria</code> <code>Africa</code> <code>EMEA</code></span>
+                    <span class="hint chip-error" role="alert" hidden></span>
+                </div>
+
+                <label class="tile-toggle">
+                    <span class="tile-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg>
+                    </span>
+                    <span class="tile-text">
+                        <strong>Include remote jobs open anywhere</strong>
+                        <small>Also match jobs marked "Remote" or "Worldwide" with no location limit.</small>
+                    </span>
+                    <input type="checkbox" th:field="*{includeRemote}">
+                    <span class="track" aria-hidden="true"></span>
+                </label>
+            </section>
+
+            <!-- 3. Which companies -->
+            <section class="form-card">
+                <header class="form-card-head">
+                    <span class="step" aria-hidden="true">3</span>
+                    <div>
+                        <h2>Companies to watch <span class="opt">optional · up to 5</span></h2>
+                        <p class="hint">Leave empty to search the general job boards.</p>
+                    </div>
+                </header>
+
+                <div class="field">
+                    <label for="site-input">Job sites</label>
+                    <!-- The links are sent one per line in this hidden field; the chips below edit it. -->
+                    <input type="hidden" th:field="*{sites}">
+                    <div class="chip-input" id="site-box">
+                        <ul class="chip-items" aria-label="Added job sites"></ul>
+                        <input id="site-input" type="text" inputmode="url" spellcheck="false" autocomplete="off"
+                               placeholder="Paste a link and press Enter">
+                    </div>
+                    <span class="hint">A company's careers page, or its Greenhouse, Lever or Ashby board, e.g.
+                        <code>jobs.lever.co/palantir</code>. We check each link before saving.
+                        LinkedIn, Indeed and Google Careers can't be searched automatically.</span>
+                    <span class="hint chip-error" role="alert" hidden></span>
+                </div>
 
                 <!-- Suggested public job boards: open to everyone, no login, and readable by the scanner. -->
-                <div class="site-suggest" id="site-suggest">
-                    <span class="hint">Suggestions (open job boards, no login needed; a new mix every 30 minutes). Tap to add:</span>
-                    <div class="suggest-group" th:unless="${recentBoards.isEmpty()}">
-                        <span class="suggest-label">Last used</span>
-                        <button type="button" class="suggest" th:each="b : ${recentBoards}"
-                                th:data-url="${b.pageUrl()}" th:title="${b.label()}"
-                                th:text="${b.slug()}">stripe</button>
+                <div class="suggest-box" id="site-suggest" th:unless="${suggestionTabs.isEmpty()}">
+                    <div class="suggest-head">
+                        <div>
+                            <strong>Suggested boards</strong>
+                            <span class="hint">Tap to add. A new mix every 30 minutes.</span>
+                        </div>
+                        <button type="button" class="shuffle" id="shuffle" disabled
+                                th:data-url="@{/searches/suggestions}" th:data-wait="${shuffleWait}">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/></svg>
+                            <span class="shuffle-label">Shuffle</span>
+                        </button>
                     </div>
-                    <div class="suggest-group" th:each="g : ${suggestionGroups}">
-                        <span class="suggest-label" th:text="${g.label()}">Big tech</span>
-                        <button type="button" class="suggest" th:each="c : ${g.suggestions()}"
-                                th:data-url="${c.board().pageUrl()}" th:title="${c.board().label()}"
-                                th:text="${c.name()}">Stripe</button>
+                    <div class="suggest-tabs" role="tablist" aria-label="Suggestion groups">
+                        <button type="button" role="tab" class="suggest-tab" th:each="t, it : ${suggestionTabs}"
+                                th:attr="aria-selected=${it.first}" th:data-tab="${t.label()}"
+                                th:text="${t.label()}">Big tech</button>
+                    </div>
+                    <div class="suggest-panel" role="tabpanel" th:each="t, it : ${suggestionTabs}"
+                         th:data-tab="${t.label()}" th:hidden="${!it.first}">
+                        <button type="button" class="suggest" th:each="c : ${t.chips()}"
+                                th:data-url="${c.url()}" th:title="${c.title()}" th:data-name="${c.name()}">
+                            <span class="logo" aria-hidden="true" th:text="${#strings.toUpperCase(#strings.substring(c.name(), 0, 1))}">S</span>
+                            <span th:text="${c.name()}">Stripe</span>
+                        </button>
                     </div>
                 </div>
-            </div>
+            </section>
 
-            <div class="form-foot">
-                <span class="muted small">LinkedIn, Indeed and Google Careers can't be searched automatically.</span>
+            <div class="form-bar">
+                <p class="form-summary" id="form-summary" aria-live="polite">Add a keyword to get started.</p>
                 <button type="submit" class="btn">
                     <span class="label" th:text="${searchForm.editing} ? 'Save changes' : 'Save search'">Save search</span>
                     <span class="spinner" aria-hidden="true"></span>
@@ -214,7 +269,7 @@
         }, true);
 
         render();
-        return { add };
+        return { add, refresh: render, count: () => items.length };
     }
 
     /*
@@ -270,11 +325,11 @@
     });
 
     // Suggested job boards: tap to add. A suggestion already added is marked; all are disabled once 5 links are in.
-    const suggestions = [...document.querySelectorAll('#site-suggest .suggest')];
+    const suggestBox = document.getElementById('site-suggest');
     const sites = chipInput({
         onChange: (items, full) => {
             const added = new Set(items.map(v => v.toLowerCase()));
-            for (const b of suggestions) {
+            for (const b of document.querySelectorAll('#site-suggest .suggest')) {
                 const isAdded = added.has(b.dataset.url.toLowerCase());
                 b.classList.toggle('added', isAdded);
                 b.setAttribute('aria-pressed', isAdded);
@@ -294,7 +349,127 @@
             return url.href.replace(/\/$/, '');
         }),
     });
-    for (const b of suggestions) b.addEventListener('click', () => sites.add(b.dataset.url));
+
+    if (suggestBox) {
+        // Each company gets a colored letter badge; the color comes from its name, so it never changes.
+        const paint = root => {
+            for (const b of root.querySelectorAll('.suggest')) {
+                let h = 0;
+                for (const ch of b.dataset.name || '') h = (h * 31 + ch.charCodeAt(0)) % 360;
+                b.style.setProperty('--h', h);
+            }
+        };
+
+        // Tabs: one group of suggestions at a time.
+        const showTab = name => {
+            for (const t of suggestBox.querySelectorAll('.suggest-tab')) t.setAttribute('aria-selected', t.dataset.tab === name);
+            for (const p of suggestBox.querySelectorAll('.suggest-panel')) p.hidden = p.dataset.tab !== name;
+        };
+        const currentTab = () => suggestBox.querySelector('.suggest-tab[aria-selected=true]')?.dataset.tab;
+
+        suggestBox.addEventListener('click', e => {
+            const tab = e.target.closest('.suggest-tab');
+            if (tab) { showTab(tab.dataset.tab); return; }
+            const chip = e.target.closest('.suggest');
+            if (chip && !chip.disabled) sites.add(chip.dataset.url);
+        });
+
+        // Draws the tabs the Shuffle button gets back, in the same markup the server renders.
+        const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+        function drawTabs(tabs) {
+            const keep = currentTab();
+            const tabList = suggestBox.querySelector('.suggest-tabs');
+            suggestBox.querySelectorAll('.suggest-panel').forEach(p => p.remove());
+            tabList.replaceChildren(...tabs.map(t => {
+                const b = el('button', 'suggest-tab', t.label);
+                b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.tab = t.label;
+                return b;
+            }));
+            for (const t of tabs) {
+                const panel = el('div', 'suggest-panel');
+                panel.setAttribute('role', 'tabpanel');
+                panel.dataset.tab = t.label;
+                for (const c of t.chips) {
+                    const b = el('button', 'suggest');
+                    b.type = 'button'; b.title = c.title; b.dataset.url = c.url; b.dataset.name = c.name;
+                    const logo = el('span', 'logo', c.name.charAt(0).toUpperCase());
+                    logo.setAttribute('aria-hidden', 'true');
+                    b.append(logo, el('span', null, c.name));
+                    panel.append(b);
+                }
+                suggestBox.append(panel);
+            }
+            showTab(tabs.some(t => t.label === keep) ? keep : tabs[0]?.label);
+            paint(suggestBox);
+            sites.refresh();   // mark the ones already added
+            suggestBox.classList.remove('fresh'); void suggestBox.offsetWidth; suggestBox.classList.add('fresh');
+        }
+
+        /*
+         * Shuffle: a new mix of suggestions, allowed every couple of minutes. The button counts down until then,
+         * with a bar filling up behind it. The server keeps the same cooldown and says how long is left if asked early.
+         */
+        const shuffle = document.getElementById('shuffle');
+        const shuffleLabel = shuffle.querySelector('.shuffle-label');
+        const wait = Number(shuffle.dataset.wait) || 120;
+        let readyAt = Date.now() + wait * 1000;
+        let timer = null;
+        const mmss = sec => Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+        function tick() {
+            clearTimeout(timer);
+            const left = Math.ceil((readyAt - Date.now()) / 1000);
+            if (form.classList.contains('is-saving')) return;
+            if (left > 0) {
+                shuffle.disabled = true;
+                shuffleLabel.textContent = 'Shuffle in ' + mmss(left);
+                shuffle.style.setProperty('--p', Math.round((1 - left / wait) * 100) + '%');
+                timer = setTimeout(tick, 1000);
+            } else {
+                shuffle.disabled = false;
+                shuffleLabel.textContent = 'Shuffle';
+                shuffle.style.setProperty('--p', '100%');
+                shuffle.classList.add('ready');
+            }
+        }
+        shuffle.addEventListener('click', async () => {
+            shuffle.disabled = true;
+            shuffle.classList.remove('ready');
+            shuffle.classList.add('spinning');
+            try {
+                const res = await fetch(shuffle.dataset.url, { headers: { Accept: 'application/json' } });
+                const body = await res.json();
+                if (res.ok) drawTabs(body.tabs);
+                readyAt = Date.now() + (Number(body.retryIn) || wait) * 1000;
+            } catch {
+                readyAt = Date.now() + 10_000;   // offline for a moment: let them try again soon
+            } finally {
+                shuffle.classList.remove('spinning');
+                tick();
+            }
+        });
+        paint(suggestBox);
+        tick();
+    }
+
+    // The bar at the bottom sums up the search as it's built.
+    const summary = document.getElementById('form-summary');
+    function updateSummary() {
+        const list = name => field(name).value.split(/[\r\n,]+/).map(s => s.trim()).filter(Boolean);
+        const kw = list('keywords'), places = list('location'), boards = list('sites');
+        if (!kw.length) { summary.textContent = 'Add a keyword to get started.'; return; }
+        const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+        const parts = [plural(kw.length, 'keyword')];
+        parts.push(places.length ? (places.length <= 2 ? places.join(', ') : plural(places.length, 'place')) : 'anywhere');
+        if (field('includeRemote').checked) parts.push('+ remote');
+        parts.push(boards.length ? plural(boards.length, 'company board') : 'general job boards');
+        summary.replaceChildren(...parts.flatMap((p, i) => {
+            const b = document.createElement('b'); b.textContent = p;
+            return i ? [document.createTextNode(' · '), b] : [b];
+        }));
+    }
+    updateSummary();
+    form.addEventListener('change', updateSummary);
+    form.addEventListener('input', updateSummary);
 
     saveDraft();
     form.addEventListener('input', saveDraft);

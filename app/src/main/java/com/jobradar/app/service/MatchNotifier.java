@@ -105,7 +105,7 @@ public class MatchNotifier {
 
     private MimeMessage buildDigest(JavaMailSender sender, AppUser user, List<JobMatch> userMatches)
             throws MessagingException {
-        // Best AI fit first when Claude has scored them, then most keyword hits.
+        // Best AI fit first when the AI has scored them, then most keyword hits.
         List<JobMatch> sorted = userMatches.stream()
                 .sorted(Comparator.comparing(JobMatch::getAiFit, Comparator.nullsLast(Comparator.reverseOrder()))
                         .thenComparing(Comparator.comparingInt(JobMatch::getScore).reversed()))

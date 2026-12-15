@@ -30,7 +30,7 @@
             <a class="stat" th:href="@{/matches}">
                 <span class="stat-label">All matches</span>
                 <span class="stat-value" th:text="${matchCount}">40</span>
-                <span class="stat-note" th:text="${aiEnabled and user.profile != null} ? 'scored by Claude' : 'keyword matched'">scored</span>
+                <span class="stat-note" th:text="${aiEnabled and user.profile != null} ? 'scored by AI' : 'keyword matched'">scored</span>
             </a>
             <a class="stat" th:href="@{/settings}">
                 <span class="stat-label">Email alerts</span>
@@ -49,7 +49,7 @@
             </a>
             <a class="todo-item" th:if="${user.profile == null}" th:href="@{/settings}">
                 <span class="todo-icon">✦</span>
-                <span><strong>Tell Claude about yourself</strong><br>
+                <span><strong>Tell the AI about yourself</strong><br>
                     <span class="muted">Add a short profile and every match gets a 0–100 fit score with a reason.</span></span>
                 <span class="arrow">→</span>
             </a>

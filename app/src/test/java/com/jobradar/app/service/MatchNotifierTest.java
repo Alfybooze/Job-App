@@ -63,7 +63,7 @@ class MatchNotifierTest {
         JobRadarProperties props = new JobRadarProperties(Duration.ofDays(14),
                 new JobRadarProperties.Adzuna(null, null, "gb"),
                 new JobRadarProperties.Mail("jobradar@example.com"),
-                new JobRadarProperties.Ai("claude-opus-5-5", 50));
+                new JobRadarProperties.Ai("openai/gpt-oss-120b", 50));
         notifier = new MatchNotifier(provider, props, matches, store, env);
     }
 

@@ -30,8 +30,8 @@ spring:
             client-secret: ${GOOGLE_CLIENT_SECRET}
             scope: openid, profile, email
 
-  # --- Spring AI: the starters are in the pom but unused. Claude is called directly through the
-  # Anthropic SDK instead; see jobradar.ai below. ---
+  # --- Spring AI: the starters are in the pom but unused. The AI model is called directly through
+  # Groq's API instead; see jobradar.ai below. ---
   ai:
     model:
       chat: none
@@ -68,14 +68,15 @@ jobradar:
   match-lookback: P14D
   # Optional: Adzuna covers many countries. Free key at https://developer.adzuna.com/
   adzuna:
-    app-id: ${ADZUNA_APP_ID:}
-    app-key: ${ADZUNA_APP_KEY:}
+    app-id: ${ADZUNA_API_ID:}
+    app-key: ${ADZUNA_API_KEY:}
     country: ${ADZUNA_COUNTRY:gb}
   mail:
     # Sender address. Gmail only accepts the account's own address here.
     from: ${MAIL_USERNAME:jobradar@localhost}
-  # AI match scoring with Claude (AiMatchReviewer). On when the ANTHROPIC_API_KEY environment variable is set.
+  # AI match scoring with gpt-oss-120b on Groq (AiMatchReviewer). On when the GROQ_API_KEY environment variable is set.
+  # Free key at https://console.groq.com/keys
   ai:
-    model: claude-opus-5-5
-    # At most this many matches are sent to Claude per scan, to keep costs predictable.
+    model: openai/gpt-oss-120b
+    # At most this many matches are sent to the model per scan, to keep costs predictable.
     max-reviews-per-run: 50

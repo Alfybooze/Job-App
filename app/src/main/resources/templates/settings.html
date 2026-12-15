@@ -19,12 +19,12 @@
             <div class="panel-head">
                 <div>
                     <h2>About you</h2>
-                    <p class="muted small">Claude reads this and gives each match a 0–100 fit score with a short reason.
+                    <p class="muted small">The AI reads this and gives each match a 0–100 fit score with a short reason.
                         Changing it re-scores your matches.</p>
                 </div>
                 <span th:class="${aiEnabled} ? 'status on' : 'status off'" th:text="${aiEnabled} ? 'AI on' : 'AI off'">AI on</span>
             </div>
-            <p class="flash bad small" th:unless="${aiEnabled}">AI scoring is off on this server. The admin needs to set ANTHROPIC_API_KEY.</p>
+            <p class="flash bad small" th:unless="${aiEnabled}">AI scoring is off on this server. The admin needs to set GROQ_API_KEY.</p>
             <form th:action="@{/profile}" method="post" class="form">
                 <textarea name="profile" rows="7" maxlength="4000" th:text="${user.profile}"
                           placeholder="e.g. Backend developer, 3 years of Java and Spring Boot, some React. Looking for mid-level remote roles in the UK or EU. Not interested in crypto or agencies."></textarea>

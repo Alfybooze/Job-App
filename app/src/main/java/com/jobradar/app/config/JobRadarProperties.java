@@ -15,12 +15,12 @@ public record JobRadarProperties(
         @DefaultValue Ai ai) {
 
     /**
-     * Claude reviews each match against the user's profile. On only when ANTHROPIC_API_KEY is set.
+     * An AI model on Groq reviews each match against the user's profile. On only when GROQ_API_KEY is set.
      *
-     * @param model            Claude model id
+     * @param model            Groq model id
      * @param maxReviewsPerRun cap on matches reviewed per scan, to keep API costs predictable
      */
-    public record Ai(@DefaultValue("claude-opus-5-5") String model,
+    public record Ai(@DefaultValue("openai/gpt-oss-120b") String model,
                      @DefaultValue("50") int maxReviewsPerRun) {
     }
 

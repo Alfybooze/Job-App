@@ -45,10 +45,10 @@ public class JobMatch {
 
     private boolean notified;
 
-    /** Claude's 0-100 rating of how well the job fits the user's profile; null until reviewed. */
+    /** The AI's 0-100 rating of how well the job fits the user's profile; null until reviewed. */
     private Integer aiFit;
 
-    /** Claude's one-sentence reason for {@link #aiFit}. */
+    /** The AI's one-sentence reason for {@link #aiFit}. */
     @Column(length = 500)
     private String aiReason;
 }

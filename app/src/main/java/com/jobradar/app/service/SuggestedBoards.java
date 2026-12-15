@@ -23,6 +23,9 @@ public class SuggestedBoards {
 
     public static final Duration ROTATION = Duration.ofMinutes(30);
 
+    /** How long a user waits between asking for a new mix by hand. */
+    public static final Duration SHUFFLE_COOLDOWN = Duration.ofMinutes(2);
+
     public record Suggestion(String name, CareerBoard board) {
     }
 
@@ -76,8 +79,15 @@ public class SuggestedBoards {
 
     /** The groups shown at the given moment: the same for the whole 30-minute slot it falls in. */
     public List<Group> at(Instant when) {
-        long slot = Math.floorDiv(when.getEpochSecond(), ROTATION.toSeconds());
-        Random random = new Random(slot);
+        return pick(new Random(Math.floorDiv(when.getEpochSecond(), ROTATION.toSeconds())));
+    }
+
+    /** A fresh random mix, for the "Shuffle" button on the search form. */
+    public List<Group> shuffled() {
+        return pick(new Random());
+    }
+
+    private static List<Group> pick(Random random) {
         List<Group> groups = new ArrayList<>();
         for (Pool pool : POOLS) {
             List<Suggestion> shuffled = new ArrayList<>(pool.companies());

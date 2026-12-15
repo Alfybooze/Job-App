@@ -38,7 +38,7 @@ public class AppUser {
     /** Whether to email new matches after each scan (needs spring.mail.* configured). */
     private boolean emailAlerts = true;
 
-    /** Free text about the user (skills, experience, what they want). Claude scores matches against it. */
+    /** Free text about the user (skills, experience, what they want). The AI scores matches against it. */
     @Column(length = MAX_PROFILE)
     private String profile;
 

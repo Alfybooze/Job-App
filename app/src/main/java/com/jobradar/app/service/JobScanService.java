@@ -30,7 +30,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * 2. asks each job source for postings (once per keyword if the source can search, otherwise once),
  * 3. stores postings it hasn't seen before,
  * 4. matches the new postings against every active search,
- * 5. has Claude score unreviewed matches against each user's profile (if AI is on),
+ * 5. has the AI score unreviewed matches against each user's profile (if AI is on),
  * 6. emails each user the matches they haven't been sent yet (if email is set up).
  */
 @Slf4j
@@ -77,7 +77,7 @@ public class JobScanService {
             log.error("Scan failed", e);
         }
         try {
-            // Score first, so the email can show Claude's fit scores.
+            // Score first, so the email can show the AI's fit scores.
             reviewer.reviewPending();
             notifier.notifyPending();
         } catch (RuntimeException e) {

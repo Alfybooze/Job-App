@@ -1,6 +1,6 @@
 # JobRadar
 
-JobRadar watches job boards for you. Tell it what kind of job you want, and it checks for new postings every 30 minutes, shows the ones that match, and emails you when new matches turn up. If you add a short profile about yourself, Claude (Anthropic's AI) gives every match a 0–100 fit score with a one-line reason.
+JobRadar watches job boards for you. Tell it what kind of job you want, and it checks for new postings every 30 minutes, shows the ones that match, and emails you when new matches turn up. If you add a short profile about yourself, an AI model (gpt-oss-120b, run on Groq) gives every match a 0–100 fit score with a one-line reason.
 
 ## What it does
 
@@ -13,7 +13,7 @@ JobRadar watches job boards for you. Tell it what kind of job you want, and it c
   - **Company job sites** (optional, up to 5). Paste a company's careers page or its Greenhouse, Lever or Ashby job board link. JobRadar checks each link before saving the search. The page suggests open job boards and the boards you used most recently, so you can add them in one tap.
 - **Dashboard.** Your newest and best matches, search and match counts, and setup steps for new users. On phones, a floating **Create search** button takes you straight to a new search.
 - **Email alerts.** New matches are emailed to your Google address. You can turn them off in Settings.
-- **AI fit scores.** Write a few lines about yourself in Settings, and Claude scores each match against your profile.
+- **AI fit scores.** Write a few lines about yourself in Settings, and the AI scores each match against your profile.
 - **LinkedIn shortcut.** LinkedIn can't be searched automatically, so each saved search gets a ready-made LinkedIn search link instead.
 
 ## Where the jobs come from
@@ -33,7 +33,7 @@ LinkedIn, Indeed, Glassdoor, Google Careers, ZipRecruiter and Monster are not su
 - **Java 21**. Maven isn't needed: the project includes the Maven wrapper (`mvnw`).
 - **PostgreSQL**. The easiest way is Docker: `app/compose.yaml` starts a ready-made database.
 - **A Google OAuth client** for sign-in (free, set up below).
-- Optional: an **Anthropic API key** for AI scores, a **Gmail account with an App Password** for email alerts, and an **Adzuna key**.
+- Optional: a **Groq API key** (free at console.groq.com) for AI scores, a **Gmail account with an App Password** for email alerts, and an **Adzuna key**.
 
 ### 1. Start the database
 
@@ -60,7 +60,7 @@ This starts Postgres with database `jobradar`, user `jobradar` and password `job
 | `DB_URL` | Yes, with Docker | `jdbc:postgresql://localhost:5432/jobradar` |
 | `DB_USERNAME` | Yes | `jobradar` with Docker |
 | `DB_PASSWORD` | Yes | `jobradar` with Docker |
-| `ANTHROPIC_API_KEY` | No | Turns on AI fit scores |
+| `GROQ_API_KEY` | No | Turns on AI fit scores |
 | `MAIL_USERNAME` | No | Gmail address that sends the alerts |
 | `MAIL_PASSWORD` | No | A Gmail [App Password](https://myaccount.google.com/apppasswords), not your normal password |
 | `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | No | Free key from [developer.adzuna.com](https://developer.adzuna.com/) |
@@ -98,4 +98,4 @@ Other settings, such as how often to scan and the AI model, are in `app/src/main
 
 ## Built with
 
-Java 21, Spring Boot 4 (web, security with Google OAuth2, JPA), PostgreSQL, Thymeleaf, and the Anthropic Java SDK for Claude.
+Java 21, Spring Boot 4 (web, security with Google OAuth2, JPA), PostgreSQL, Thymeleaf, and Groq's OpenAI-compatible API for AI scoring (gpt-oss-120b).

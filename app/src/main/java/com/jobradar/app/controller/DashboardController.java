@@ -22,6 +22,7 @@ import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Controller;
@@ -102,8 +103,9 @@ public class DashboardController {
             return "redirect:/searches";   // finished while the user was away; that page shows the result
         }
         AppUser user = prepare(principal, model, editing == null ? "new-search" : "searches");
-        model.addAttribute("recentBoards", recentBoards(user));
-        model.addAttribute("suggestionGroups", suggestedBoards.current());
+        model.addAttribute("suggestionTabs", SuggestionTab.of(recentBoards(user), suggestedBoards.current()));
+        model.addAttribute("shuffleWait", SuggestedBoards.SHUFFLE_COOLDOWN.toSeconds());
+        session.setAttribute(SUGGESTIONS_SHOWN_AT, Instant.now());
         Long editId = editing == null ? null : editing.getId();
         if (save != null && save.status() == SearchSaveState.Status.FAILED
                 && Objects.equals(save.form().getEditId(), editId)) {
@@ -128,6 +130,31 @@ public class DashboardController {
                 .distinct()
                 .limit(MAX_RECENT_BOARDS)
                 .toList();
+    }
+
+    /** When this session last got a mix of suggestions, for the Shuffle button's cooldown. */
+    private static final String SUGGESTIONS_SHOWN_AT = "jobradar.suggestionsShownAt";
+
+    /**
+     * The search form's Shuffle button: a new random mix of suggested boards. Allowed once the cooldown since the
+     * page loaded (or the last shuffle) has passed; before that, 429 with the seconds left.
+     */
+    @GetMapping("/searches/suggestions")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> shuffleSuggestions(@AuthenticationPrincipal OidcUser principal,
+                                                                  HttpSession session) {
+        Instant now = Instant.now();
+        if (session.getAttribute(SUGGESTIONS_SHOWN_AT) instanceof Instant shownAt) {
+            long wait = Duration.between(now, shownAt.plus(SuggestedBoards.SHUFFLE_COOLDOWN)).toSeconds();
+            if (wait > 0) {
+                return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(Map.of("retryIn", wait));
+            }
+        }
+        session.setAttribute(SUGGESTIONS_SHOWN_AT, now);
+        AppUser user = currentUser.resolve(principal);
+        return ResponseEntity.ok(Map.of(
+                "tabs", SuggestionTab.of(recentBoards(user), suggestedBoards.shuffled()),
+                "retryIn", SuggestedBoards.SHUFFLE_COOLDOWN.toSeconds()));
     }
 
     /** Polled by the New search page while a save is in progress. */
@@ -344,7 +371,7 @@ public class DashboardController {
 
         if (cleaned != null && reviewer.isEnabled()) {
             reviewer.reviewPendingAsync();
-            redirect.addFlashAttribute("message", "Profile saved. Claude is re-scoring your matches; refresh in a minute.");
+            redirect.addFlashAttribute("message", "Profile saved. the AI is re-scoring your matches; refresh in a minute.");
         } else {
             redirect.addFlashAttribute("message", "Profile saved.");
         }
