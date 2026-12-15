@@ -1,10 +1,16 @@
+server:
+  # Hosts like Render pick the port and pass it in PORT.
+  port: ${PORT:8080}
+  # Trust X-Forwarded-* from the host's proxy, so OAuth redirect URIs use https and the public host name.
+  forward-headers-strategy: framework
+
 spring:
   application:
     name: jobradar
 
   # --- Database (Postgres). `docker compose up -d` starts one that matches these defaults. ---
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/JobRadar}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/jobradar}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
   jpa:
