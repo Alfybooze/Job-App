@@ -79,7 +79,9 @@ class TemplateRenderTest {
                 "sources", List.of("remotive", "arbeitnow", "remoteok"),
                 "message", "Search saved. 3 match your keywords.", "searchSaved", true));
         render("matches", base, Map.of("page", "matches", "matches", matches));
-        render("settings", base, Map.of("page", "settings"));
+        render("settings", base, Map.of("page", "settings", "editProfile", false, "profileSaved", true,
+                "profileNote", "The AI is re-scoring your matches; refresh the Matches page in a minute."));
+        render("settings", base, Map.of("page", "settings", "editProfile", true), "settings-edit");
         render("login", Map.of(), Map.of());
 
         // A brand-new user: no searches, no profile, email off.
@@ -124,6 +126,10 @@ class TemplateRenderTest {
             throw new AssertionError(template + " failed to render", e);
         }
         assertTrue(html.contains("</html>"), template + " rendered completely");
+        if (outName.equals("settings")) {
+            assertTrue(html.contains("saved-badge just-saved") && html.contains("id=\"profile-edit\""),
+                    "saved profile shows the tick and an Edit button");
+        }
         if (outName.equals("search-edit")) {
             assertTrue(html.contains("Save changes") && html.contains("name=\"editId\" value=\"1\""),
                     "edit form is filled in");

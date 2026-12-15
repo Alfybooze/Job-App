@@ -187,8 +187,11 @@ public class DashboardController {
     }
 
     @GetMapping("/settings")
-    public String settingsPage(@AuthenticationPrincipal OidcUser principal, Model model) {
-        prepare(principal, model, "settings");
+    public String settingsPage(@AuthenticationPrincipal OidcUser principal,
+                               @RequestParam(defaultValue = "false") boolean edit, Model model) {
+        AppUser user = prepare(principal, model, "settings");
+        // A saved profile shows as text with an Edit button; ?edit=true (or no profile yet) shows the text box.
+        model.addAttribute("editProfile", edit || user.getProfile() == null);
         return "settings";
     }
 
@@ -358,10 +361,15 @@ public class DashboardController {
                           RedirectAttributes redirect) {
         if (profile.length() > AppUser.MAX_PROFILE) {
             redirect.addFlashAttribute("error", "Keep your profile under " + AppUser.MAX_PROFILE + " characters.");
-            return "redirect:/settings";
+            return "redirect:/settings?edit=true";
         }
         String cleaned = profile.isBlank() ? null : profile.strip();
         AppUser user = currentUser.resolve(principal);
+        if (cleaned == null && user.getProfile() == null) {
+            return "redirect:/settings";
+        }
+        // The page plays a tick animation and says "Saved" (see settings.html).
+        redirect.addFlashAttribute("profileSaved", true);
         if (Objects.equals(cleaned, user.getProfile())) {
             return "redirect:/settings";
         }
@@ -369,11 +377,12 @@ public class DashboardController {
         users.save(user);
         matches.clearAiReviews(user);
 
-        if (cleaned != null && reviewer.isEnabled()) {
+        if (cleaned == null) {
+            redirect.addFlashAttribute("profileSaved", false);
+            redirect.addFlashAttribute("message", "Profile removed. Matches are no longer scored by AI.");
+        } else if (reviewer.isEnabled()) {
             reviewer.reviewPendingAsync();
-            redirect.addFlashAttribute("message", "Profile saved. the AI is re-scoring your matches; refresh in a minute.");
-        } else {
-            redirect.addFlashAttribute("message", "Profile saved.");
+            redirect.addFlashAttribute("profileNote", "The AI is re-scoring your matches; refresh the Matches page in a minute.");
         }
         return "redirect:/settings";
     }

@@ -68,8 +68,8 @@ jobradar:
   match-lookback: P14D
   # Optional: Adzuna covers many countries. Free key at https://developer.adzuna.com/
   adzuna:
-    app-id: ${ADZUNA_API_ID:}
-    app-key: ${ADZUNA_API_KEY:}
+    app-id: ${ADZUNA_API_ID}
+    app-key: ${ADZUNA_API_KEY}
     country: ${ADZUNA_COUNTRY:gb}
   mail:
     # Sender address. Gmail only accepts the account's own address here.

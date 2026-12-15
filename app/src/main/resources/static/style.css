@@ -567,6 +567,35 @@ textarea { resize: vertical; line-height: 1.5; }
 
 /* ===== Settings ===== */
 
+/* Saved profile: the text, a "Saved" badge with a tick that draws itself right after saving, and Edit */
+.profile-view {
+    display: grid; gap: .8rem; padding: 1.07rem 1.2rem; border-radius: .8rem;
+    background: var(--surface-2); border: 1px solid var(--border);
+}
+.profile-view-head { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
+.profile-text { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); line-height: 1.6; }
+.profile-note { font-size: .85rem; color: var(--accent); }
+.saved-badge {
+    display: inline-flex; align-items: center; gap: .4rem; padding: .27rem .8rem .27rem .4rem; border-radius: 99px;
+    background: var(--ok-soft); color: var(--ok); font-size: .85rem; font-weight: 650;
+}
+.tick { width: 1.4rem; height: 1.4rem; stroke-width: 2.2; }
+.tick-circle { fill: var(--ok); stroke: var(--ok); }
+.tick-check { stroke: #fff; stroke-width: 2.6; }
+/* Just saved: the circle pops in, the check draws, and the badge glows once */
+.saved-badge.just-saved { animation: badge-glow 1.4s ease-out .5s 1; }
+.saved-badge.just-saved .tick { animation: tick-pop .45s cubic-bezier(.2, .9, .3, 1.4) both; }
+.saved-badge.just-saved .tick-check { stroke-dasharray: 16; stroke-dashoffset: 16; animation: tick-draw .35s ease-out .3s forwards; }
+.saved-badge.just-saved > span { animation: fade-in .3s ease-out .25s both; }
+@keyframes tick-pop { from { transform: scale(0); opacity: 0; } }
+@keyframes tick-draw { to { stroke-dashoffset: 0; } }
+@keyframes badge-glow { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 45%, transparent); } 100% { box-shadow: 0 0 0 .7rem transparent; } }
+.profile-form:not([hidden]) { animation: fade-in .2s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+    .saved-badge.just-saved, .saved-badge.just-saved .tick, .saved-badge.just-saved > span { animation: none; }
+    .saved-badge.just-saved .tick-check { animation: none; stroke-dashoffset: 0; }
+}
+
 .account { display: flex; align-items: center; gap: .93rem; flex-wrap: wrap; }
 
 /* ===== Login ===== */
