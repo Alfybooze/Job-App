@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{layout :: head('New search')}"></head>
+<head th:replace="~{layout :: head(${searchForm.editing} ? 'Edit search' : 'New search')}"></head>
 <body>
 <div class="app">
     <aside th:replace="~{layout :: sidebar}"></aside>
@@ -8,8 +8,10 @@
     <main class="main narrow">
         <header class="page-head">
             <div>
-                <h1>New search</h1>
-                <p class="sub">Tell JobRadar what to look for and, optionally, which company job sites to watch.</p>
+                <h1 th:text="${searchForm.editing} ? 'Edit search' : 'New search'">New search</h1>
+                <p class="sub" th:text="${searchForm.editing}
+                        ? 'Change what this search looks for. Matches that no longer fit are removed when you save.'
+                        : 'Tell JobRadar what to look for and, optionally, which company job sites to watch.'">Tell JobRadar what to look for and, optionally, which company job sites to watch.</p>
             </div>
         </header>
 
@@ -24,8 +26,9 @@
               th:data-saving="${saving == true}"
               th:data-from-server="${formFromServer == true}"
               th:data-status-url="@{/searches/new/status}"
-              th:data-draft-key="${'jobradar:search-draft:' + user.id}"
+              th:data-draft-key="${searchForm.editing} ? '' : ${'jobradar:search-draft:' + user.id}"
               onsubmit="this.querySelector('button[type=submit]').classList.add('busy')">
+            <input type="hidden" th:field="*{editId}">
             <div class="field">
                 <label for="keyword-input">Keywords</label>
                 <!-- Sent comma-separated in this hidden field; the chips below edit it. -->
@@ -89,54 +92,26 @@
 
                 <!-- Suggested public job boards: open to everyone, no login, and readable by the scanner. -->
                 <div class="site-suggest" id="site-suggest">
-                    <span class="hint">Suggestions (open job boards, no login needed). Tap to add:</span>
+                    <span class="hint">Suggestions (open job boards, no login needed; a new mix every 30 minutes). Tap to add:</span>
                     <div class="suggest-group" th:unless="${recentBoards.isEmpty()}">
                         <span class="suggest-label">Last used</span>
                         <button type="button" class="suggest" th:each="b : ${recentBoards}"
                                 th:data-url="${b.pageUrl()}" th:title="${b.label()}"
                                 th:text="${b.slug()}">stripe</button>
                     </div>
-                    <div class="suggest-group">
-                        <span class="suggest-label">Remote-friendly</span>
-                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/gitlab">GitLab</button>
-                        <button type="button" class="suggest" data-url="https://jobs.ashbyhq.com/supabase">Supabase</button>
-                        <button type="button" class="suggest" data-url="https://jobs.ashbyhq.com/posthog">PostHog</button>
-                        <button type="button" class="suggest" data-url="https://jobs.ashbyhq.com/zapier">Zapier</button>
-                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/elastic">Elastic</button>
-                    </div>
-                    <div class="suggest-group">
-                        <span class="suggest-label">Africa</span>
-                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/moniepoint">Moniepoint</button>
-                    </div>
-                    <div class="suggest-group">
-                        <span class="suggest-label">Tech &amp; AI</span>
-                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/anthropic">Anthropic</button>
-                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/stripe">Stripe</button>
-                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/cloudflare">Cloudflare</button>
-                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/databricks">Databricks</button>
-                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/datadog">Datadog</button>
-                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/figma">Figma</button>
-                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/mongodb">MongoDB</button>
-                        <button type="button" class="suggest" data-url="https://jobs.ashbyhq.com/linear">Linear</button>
-                        <button type="button" class="suggest" data-url="https://jobs.ashbyhq.com/replit">Replit</button>
-                        <button type="button" class="suggest" data-url="https://jobs.lever.co/palantir">Palantir</button>
-                    </div>
-                    <div class="suggest-group">
-                        <span class="suggest-label">Fintech &amp; consumer</span>
-                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/coinbase">Coinbase</button>
-                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/robinhood">Robinhood</button>
-                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/airbnb">Airbnb</button>
-                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/reddit">Reddit</button>
-                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/duolingo">Duolingo</button>
-                        <button type="button" class="suggest" data-url="https://job-boards.greenhouse.io/discord">Discord</button>
+                    <div class="suggest-group" th:each="g : ${suggestionGroups}">
+                        <span class="suggest-label" th:text="${g.label()}">Big tech</span>
+                        <button type="button" class="suggest" th:each="c : ${g.suggestions()}"
+                                th:data-url="${c.board().pageUrl()}" th:title="${c.board().label()}"
+                                th:text="${c.name()}">Stripe</button>
                     </div>
                 </div>
             </div>
 
             <div class="form-foot">
-                <span class="muted small">LinkedIn, Indeed and Google Careers can't be searched automatically; each saved search gets a LinkedIn link instead.</span>
+                <span class="muted small">LinkedIn, Indeed and Google Careers can't be searched automatically.</span>
                 <button type="submit" class="btn">
-                    <span class="label">Save search</span>
+                    <span class="label" th:text="${searchForm.editing} ? 'Save changes' : 'Save search'">Save search</span>
                     <span class="spinner" aria-hidden="true"></span>
                 </button>
             </div>
@@ -252,6 +227,7 @@
     const field = name => form.elements.namedItem(name);
 
     function saveDraft() {
+        if (!form.dataset.draftKey) return;   // editing a saved search: no draft
         const draft = {};
         for (const name of DRAFT_FIELDS) {
             const el = field(name);
@@ -261,6 +237,7 @@
     }
 
     function restoreDraft() {
+        if (!form.dataset.draftKey) return;
         let draft = null;
         try { draft = JSON.parse(sessionStorage.getItem(form.dataset.draftKey)); } catch { }
         if (!draft) return;

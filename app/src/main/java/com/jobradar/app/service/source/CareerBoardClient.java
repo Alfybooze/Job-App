@@ -67,8 +67,7 @@ public class CareerBoardClient {
     private static final Map<String, String> CLOSED_SITES = new LinkedHashMap<>();
 
     static {
-        CLOSED_SITES.put("linkedin.com", "LinkedIn has no public jobs API and doesn't allow automated searches. "
-                + "Use the LinkedIn link next to each saved search instead.");
+        CLOSED_SITES.put("linkedin.com", "LinkedIn has no public jobs API and doesn't allow automated searches.");
         CLOSED_SITES.put("careers.google.com", "Google Careers has no public jobs API.");
         CLOSED_SITES.put("google.com", "Google Careers has no public jobs API.");
         CLOSED_SITES.put("indeed.com", "Indeed has no public jobs API and doesn't allow automated searches.");

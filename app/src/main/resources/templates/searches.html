@@ -47,7 +47,7 @@
                     </div>
                 </dl>
                 <div class="search-actions">
-                    <a th:href="${s.linkedInSearchUrl()}" target="_blank" rel="noopener" class="link">Open on LinkedIn ↗</a>
+                    <a th:href="@{/searches/{id}/edit(id=${s.id})}" class="btn ghost small">Edit</a>
                     <span class="spacer"></span>
                     <form th:action="@{/searches/{id}/toggle(id=${s.id})}" method="post">
                         <button class="btn ghost small" th:text="${s.active} ? 'Pause' : 'Resume'">Pause</button></form>

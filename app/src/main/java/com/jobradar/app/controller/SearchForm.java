@@ -1,6 +1,8 @@
 package com.jobradar.app.controller;
 
+import com.jobradar.app.model.JobSearch;
 import com.jobradar.app.model.JobSearch.MatchMode;
+import com.jobradar.app.service.source.CareerBoard;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -8,6 +10,7 @@ import lombok.Data;
 import java.io.Serializable;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /** Serializable because a rejected form is kept in the session (see SearchSaveState). */
 @Data
@@ -37,4 +40,24 @@ public class SearchForm implements Serializable {
     }
 
     private MatchMode matchMode = MatchMode.ANY;
+
+    /** The search being edited, or null for a new search. */
+    private Long editId;
+
+    public boolean isEditing() {
+        return editId != null;
+    }
+
+    /** A form filled in from a saved search, for editing it. */
+    public static SearchForm from(JobSearch search) {
+        SearchForm form = new SearchForm();
+        form.setEditId(search.getId());
+        form.setKeywords(search.getKeywords());
+        form.setExcludeKeywords(search.getExcludeKeywords());
+        form.setLocation(search.getLocation());
+        form.setIncludeRemote(search.isIncludeRemote());
+        form.setMatchMode(search.getMatchMode());
+        form.setSites(search.boardList().stream().map(CareerBoard::pageUrl).collect(Collectors.joining("\n")));
+        return form;
+    }
 }

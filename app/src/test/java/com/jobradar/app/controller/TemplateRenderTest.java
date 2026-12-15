@@ -66,10 +66,14 @@ class TemplateRenderTest {
 
         render("dashboard", base, Map.of("page", "dashboard", "activeSearchCount", 1L, "newMatchCount", 3L,
                 "topMatches", matches, "hasSearches", true, "message", "Scan started. Refresh in a minute."));
+        var suggestions = new com.jobradar.app.service.SuggestedBoards().current();
         render("search-new", base, Map.of("page", "new-search", "searchForm", new SearchForm(),
+                "recentBoards", search.boardList(), "suggestionGroups", suggestions,
                 "error", "\"https://www.linkedin.com/jobs\" is not a public job site JobRadar can search."));
-        render("search-new", base, Map.of("page", "new-search", "searchForm", new SearchForm(), "saving", true),
-                "search-new-saving");
+        render("search-new", base, Map.of("page", "new-search", "searchForm", new SearchForm(), "saving", true,
+                "recentBoards", List.of(), "suggestionGroups", suggestions), "search-new-saving");
+        render("search-new", base, Map.of("page", "searches", "searchForm", SearchForm.from(search),
+                "recentBoards", search.boardList(), "suggestionGroups", suggestions), "search-edit");
         render("searches", base, Map.of("page", "searches", "searches", List.of(search, paused),
                 "sources", List.of("remotive", "arbeitnow", "remoteok"),
                 "message", "Search saved. 3 match your keywords.", "searchSaved", true));
@@ -119,6 +123,10 @@ class TemplateRenderTest {
             throw new AssertionError(template + " failed to render", e);
         }
         assertTrue(html.contains("</html>"), template + " rendered completely");
+        if (outName.equals("search-edit")) {
+            assertTrue(html.contains("Save changes") && html.contains("name=\"editId\" value=\"1\""),
+                    "edit form is filled in");
+        }
 
         Path out = Path.of("target", "rendered");
         Files.createDirectories(out);

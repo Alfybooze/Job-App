@@ -89,6 +89,27 @@ public class JobStore {
         return match(postings.findByFetchedAtAfter(since), List.of(search));
     }
 
+    /**
+     * After a search is edited: drops its matches that no longer fit, rescores the rest, and adds matches
+     * from postings we already have. Matches kept keep their AI review and aren't emailed again.
+     *
+     * @return the new matches
+     */
+    @Transactional
+    public List<JobMatch> rematch(JobSearch search) {
+        for (JobMatch m : matches.findBySearch(search)) {
+            KeywordMatcher.Result result = matcher.evaluate(search, m.getPosting());
+            if (result.matches()) {
+                m.setScore(result.score());
+                m.setMatchedKeywords(String.join(", ", result.matchedKeywords()));
+            } else {
+                matches.delete(m);
+            }
+        }
+        matches.flush();
+        return matchExisting(search);
+    }
+
     @Transactional
     public void markNotified(Collection<JobMatch> notified) {
         for (JobMatch m : notified) {

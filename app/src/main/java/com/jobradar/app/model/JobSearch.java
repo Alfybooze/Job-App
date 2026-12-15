@@ -13,8 +13,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -89,20 +87,6 @@ public class JobSearch {
     /** The company job boards this search is limited to; empty means the general job boards. */
     public List<CareerBoard> boardList() {
         return split(sites).stream().map(CareerBoard::parse).flatMap(Optional::stream).toList();
-    }
-
-    /** A LinkedIn search URL for the same keywords. LinkedIn has no public API, so we link to it instead of scraping it. */
-    public String linkedInSearchUrl() {
-        String url = "https://www.linkedin.com/jobs/search/?f_TPR=r86400&keywords="
-                + URLEncoder.encode(String.join(" ", keywordList()), StandardCharsets.UTF_8);
-        if (!locationList().isEmpty()) {
-            // LinkedIn takes a single place; the first one the user listed.
-            url += "&location=" + URLEncoder.encode(locationList().get(0), StandardCharsets.UTF_8);
-        }
-        if (includeRemote && locationList().isEmpty()) {
-            url += "&f_WT=2";   // remote jobs only; with a place, LinkedIn can't also add remote jobs elsewhere
-        }
-        return url;
     }
 
     private static List<String> split(String csv) {

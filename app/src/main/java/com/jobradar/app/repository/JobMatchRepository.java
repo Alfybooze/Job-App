@@ -17,6 +17,8 @@ public interface JobMatchRepository extends JpaRepository<JobMatch, Long> {
 
     boolean existsBySearchAndPosting(JobSearch search, JobPosting posting);
 
+    List<JobMatch> findBySearch(JobSearch search);
+
     List<JobMatch> findTop200BySearch_UserOrderByMatchedAtDescScoreDesc(AppUser user);
 
     long countBySearch_User(AppUser user);

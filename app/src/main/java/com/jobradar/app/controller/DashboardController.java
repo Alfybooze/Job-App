@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.mail.MailException;
 import com.jobradar.app.service.JobScanService;
 import com.jobradar.app.service.JobStore;
+import com.jobradar.app.service.SuggestedBoards;
 import com.jobradar.app.model.JobSearch;
 import com.jobradar.app.repository.JobSearchRepository;
 import com.jobradar.app.service.source.CareerBoard;
@@ -61,6 +62,7 @@ public class DashboardController {
     private final AiMatchReviewer reviewer;
     private final CareerBoardClient boardClient;
     private final MatchNotifier notifier;
+    private final SuggestedBoards suggestedBoards;
 
     @GetMapping("/login")
     public String login() {
@@ -84,20 +86,35 @@ public class DashboardController {
 
     @GetMapping("/searches/new")
     public String newSearch(@AuthenticationPrincipal OidcUser principal, Model model, HttpSession session) {
+        return searchForm(principal, model, session, null);
+    }
+
+    @GetMapping("/searches/{id}/edit")
+    public String editSearch(@AuthenticationPrincipal OidcUser principal, @PathVariable Long id, Model model,
+                             HttpSession session) {
+        return searchForm(principal, model, session, ownSearch(principal, id));
+    }
+
+    /** The New search page, or the same form filled in from {@code editing}. */
+    private String searchForm(OidcUser principal, Model model, HttpSession session, JobSearch editing) {
         SearchSaveState save = SearchSaveState.get(session);
         if (save != null && save.status() == SearchSaveState.Status.SAVED) {
             return "redirect:/searches";   // finished while the user was away; that page shows the result
         }
-        AppUser user = prepare(principal, model, "new-search");
+        AppUser user = prepare(principal, model, editing == null ? "new-search" : "searches");
         model.addAttribute("recentBoards", recentBoards(user));
-        if (save != null && save.status() == SearchSaveState.Status.FAILED) {
+        model.addAttribute("suggestionGroups", suggestedBoards.current());
+        Long editId = editing == null ? null : editing.getId();
+        if (save != null && save.status() == SearchSaveState.Status.FAILED
+                && Objects.equals(save.form().getEditId(), editId)) {
             model.addAttribute("error", save.error());
             model.addAttribute("searchForm", save.form());
             model.addAttribute("formFromServer", true);
             SearchSaveState.clear(session);
         } else {
-            model.addAttribute("saving", save != null);   // still checking sites: the page shows it and waits
-            model.addAttribute("searchForm", new SearchForm());
+            // Still checking sites: the page shows it and waits.
+            model.addAttribute("saving", save != null && save.status() == SearchSaveState.Status.SAVING);
+            model.addAttribute("searchForm", editing == null ? new SearchForm() : SearchForm.from(editing));
         }
         return "search-new";
     }
@@ -209,9 +226,13 @@ public class DashboardController {
             }
         }
 
-        AppUser user = currentUser.resolve(principal);
-        JobSearch search = new JobSearch();
-        search.setUser(user);
+        JobSearch search;
+        if (form.isEditing()) {
+            search = ownSearch(principal, form.getEditId());
+        } else {
+            search = new JobSearch();
+            search.setUser(currentUser.resolve(principal));
+        }
         search.setKeywords(form.getKeywords().trim());
         search.setExcludeKeywords(form.getExcludeKeywords());
         search.setLocation(form.getLocation() == null ? null : form.getLocation().trim());
@@ -223,18 +244,19 @@ public class DashboardController {
 
         // Store the jobs the check just downloaded, so the search shows results straight away.
         checked.forEach(c -> store.saveNew(c.jobs()));
-        int existing = store.matchExisting(search).size();
+        int found = (form.isEditing() ? store.rematch(search) : store.matchExisting(search)).size();
         scanner.scanAsync();
 
+        String saved = form.isEditing() ? "Search updated. " : "Search saved. ";
+        String foundText = form.isEditing() ? found + " new matches" : found + " existing jobs matched";
         if (checked.isEmpty()) {
-            SearchSaveState.saved(session, "Search saved. " + existing
-                    + " existing jobs matched; scanning job boards now, so refresh in a minute for more.");
+            SearchSaveState.saved(session, saved + foundText
+                    + "; scanning job boards now, so refresh in a minute for more.");
         } else {
             String boards = checked.stream()
                     .map(c -> c.board().label() + ": " + c.jobs().size() + " open jobs")
                     .collect(Collectors.joining("; "));
-            SearchSaveState.saved(session, "Search saved. Checked " + boards + ". "
-                    + existing + " match your keywords.");
+            SearchSaveState.saved(session, saved + "Checked " + boards + ". " + foundText + ".");
         }
         return "redirect:/searches";
     }
@@ -244,7 +266,7 @@ public class DashboardController {
     /** Shows an error and keeps what the user typed in the form. */
     private static String rejectForm(SearchForm form, String error, HttpSession session) {
         SearchSaveState.failed(session, error, form);
-        return "redirect:/searches/new";
+        return form.isEditing() ? "redirect:/searches/" + form.getEditId() + "/edit" : "redirect:/searches/new";
     }
 
     @PostMapping("/searches/{id}/toggle")
