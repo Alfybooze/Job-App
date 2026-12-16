@@ -18,43 +18,76 @@
         <section class="panel">
             <div class="panel-head">
                 <div>
-                    <h2>About you</h2>
-                    <p class="muted small">The AI reads this and gives each match a 0–100 fit score with a short reason.
-                        Changing it re-scores your matches.</p>
+                    <h2>Your resume</h2>
+                    <p class="muted small">Upload your resume and the AI gives each match a 0–100 fit score with a short
+                        reason, based on your skills and experience. Uploading a new one re-scores your matches.</p>
                 </div>
                 <span th:class="${aiEnabled} ? 'status on' : 'status off'" th:text="${aiEnabled} ? 'AI on' : 'AI off'">AI on</span>
             </div>
             <p class="flash bad small" th:unless="${aiEnabled}">AI scoring is off on this server. The admin needs to set GROQ_API_KEY.</p>
-            <!-- A saved profile shows as text with an Edit button; Edit swaps in the text box (or opens ?edit=true without JS). -->
-            <div class="profile-view" id="profile-view" th:if="${user.profile != null}" th:hidden="${editProfile}">
-                <div class="profile-view-head">
-                    <span class="saved-badge" th:classappend="${profileSaved == true} ? 'just-saved'" role="status">
-                        <svg class="tick" viewBox="0 0 24 24" aria-hidden="true">
-                            <circle class="tick-circle" cx="12" cy="12" r="10"/>
-                            <path class="tick-check" d="M7.5 12.5l3 3 6-6.5"/>
-                        </svg>
-                        <span>Saved</span>
-                    </span>
-                    <a th:href="@{/settings(edit=true)}" class="btn ghost small" id="profile-edit">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4"/></svg>
-                        Edit
-                    </a>
-                </div>
-                <p class="profile-text" th:text="${user.profile}">Backend developer, 3 years of Java.</p>
-                <p class="profile-note" th:if="${profileNote}" th:text="${profileNote}">The AI is re-scoring your matches.</p>
-            </div>
 
-            <form th:action="@{/profile}" method="post" class="form profile-form" id="profile-form" th:hidden="${!editProfile}">
-                <textarea name="profile" id="profile-input" rows="7" maxlength="4000" th:text="${user.profile}"
-                          placeholder="e.g. Backend developer, 3 years of Java and Spring Boot, some React. Looking for mid-level remote roles in the UK or EU. Not interested in crypto or agencies."></textarea>
-                <div class="form-foot">
-                    <span class="muted small">Skills, experience, the roles and places you want, and anything you'd rather avoid.</span>
-                    <div class="row">
-                        <a th:if="${user.profile != null}" th:href="@{/settings}" class="btn ghost" id="profile-cancel">Cancel</a>
-                        <button class="btn">Save profile</button>
+            <!-- The token goes in the URL as well as the form: if a file is too large to read, the form's fields are
+                 lost with it, and the user should see "file too large" rather than an access-denied page. -->
+            <form th:action="@{/resume(_csrf=${_csrf?.token})}" method="post" enctype="multipart/form-data"
+                  id="resume-form" class="resume-form" th:data-max-bytes="${resumeMaxBytes}">
+                <input type="file" name="resume" id="resume-input" class="visually-hidden" th:accept="${resumeAccept}"
+                       aria-describedby="resume-help">
+
+                <!-- A resume on file: its name, when it was uploaded, and Replace / Remove. -->
+                <div class="resume-card" th:if="${user.hasResume()}">
+                    <div class="resume-file">
+                        <span class="file-icon" th:text="${user.resumeFileType()}">PDF</span>
+                        <div class="resume-meta">
+                            <strong class="resume-name" th:text="${user.resumeFileName}">alex-smith-resume.pdf</strong>
+                            <span class="muted small">
+                                <th:block th:if="${user.resumeUploadedOn() != null}"
+                                          th:text="'Uploaded ' + ${user.resumeUploadedOn()} + ' · '">Uploaded 4 Dec 2026 · </th:block>
+                                <th:block th:text="${#numbers.formatInteger(#strings.length(user.resumeText), 1, 'COMMA')} + ' characters read'">5,412 characters read</th:block>
+                            </span>
+                        </div>
+                        <span class="saved-badge" th:classappend="${resumeSaved == true} ? 'just-saved'" role="status">
+                            <svg class="tick" viewBox="0 0 24 24" aria-hidden="true">
+                                <circle class="tick-circle" cx="12" cy="12" r="10"/>
+                                <path class="tick-check" d="M7.5 12.5l3 3 6-6.5"/>
+                            </svg>
+                            <span>Saved</span>
+                        </span>
+                    </div>
+                    <p class="profile-note" th:if="${resumeNote}" th:text="${resumeNote}">The AI is re-scoring your matches.</p>
+                    <details class="resume-text">
+                        <summary>Show the text the AI reads</summary>
+                        <pre th:text="${user.resumeText}">Alex Smith — Backend developer…</pre>
+                    </details>
+                    <div class="resume-actions">
+                        <label for="resume-input" class="btn ghost small" id="resume-replace">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+                            Replace
+                        </label>
+                        <noscript><button class="btn ghost small">Upload chosen file</button></noscript>
+                        <span class="spacer"></span>
+                        <button type="submit" form="resume-delete" class="btn danger small"
+                                onclick="return confirm('Remove your resume? Your matches will no longer be scored by AI.')">Remove</button>
                     </div>
                 </div>
+
+                <!-- No resume yet: a drop zone. Clicking it opens the file picker. -->
+                <label for="resume-input" class="dropzone" th:unless="${user.hasResume()}" id="resume-drop">
+                    <span class="dropzone-icon">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 18v-6m0 0-2.5 2.5M12 12l2.5 2.5"/></svg>
+                    </span>
+                    <strong>Drop your resume here, or <span class="link-text">choose a file</span></strong>
+                    <span class="muted small" id="resume-help">PDF or Word (.docx, .doc), up to
+                        <span th:text="${resumeMaxBytes / 1024 / 1024}">5</span> MB</span>
+                </label>
+                <noscript th:unless="${user.hasResume()}"><button class="btn mt">Upload resume</button></noscript>
+
+                <p class="uploading" id="resume-uploading" hidden>
+                    <span class="spinner"></span>
+                    <span>Reading <strong id="resume-uploading-name">resume.pdf</strong>…</span>
+                </p>
+                <p class="flash bad small" id="resume-error" hidden></p>
             </form>
+            <form th:action="@{/resume/delete}" method="post" id="resume-delete" th:if="${user.hasResume()}"></form>
         </section>
 
         <section class="panel">
@@ -102,28 +135,56 @@
 </div>
 
 <script>
-    // Edit / Cancel swap the saved profile and the text box in place, without reloading the page.
+    // Resume upload: choosing or dropping a file uploads it straight away. Wrong types and oversized files are
+    // caught here first, so the user doesn't wait for an upload the server will refuse.
     (() => {
-        const view = document.getElementById('profile-view');
-        const form = document.getElementById('profile-form');
-        const input = document.getElementById('profile-input');
-        const edit = document.getElementById('profile-edit');
-        const cancel = document.getElementById('profile-cancel');
-        if (!view || !edit) return;
-        const saved = input.value;
-        edit.addEventListener('click', e => {
+        const form = document.getElementById('resume-form');
+        const input = document.getElementById('resume-input');
+        const drop = document.getElementById('resume-drop');
+        const error = document.getElementById('resume-error');
+        const uploading = document.getElementById('resume-uploading');
+        if (!form || !input) return;
+        const maxBytes = Number(form.dataset.maxBytes) || 5 * 1024 * 1024;
+        const allowed = /\.(pdf|docx?)$/i;
+
+        function fail(message) {
+            error.textContent = message;
+            error.hidden = false;
+            input.value = '';
+        }
+
+        function upload(file) {
+            error.hidden = true;
+            if (!allowed.test(file.name)) {
+                return fail(`"${file.name}" isn't a PDF or Word document. Upload your resume as .pdf, .docx or .doc.`);
+            }
+            if (file.size > maxBytes) {
+                return fail(`"${file.name}" is over ${Math.round(maxBytes / 1024 / 1024)} MB. Upload a smaller PDF or Word file.`);
+            }
+            document.getElementById('resume-uploading-name').textContent = file.name;
+            uploading.hidden = false;
+            form.classList.add('is-uploading');
+            form.submit();
+        }
+
+        input.addEventListener('change', () => input.files[0] && upload(input.files[0]));
+
+        // Drag and drop onto the drop zone (or, with a resume on file, anywhere on the card).
+        const target = drop || form.querySelector('.resume-card');
+        let depth = 0;   // dragenter/dragleave fire for every child element; count them so the highlight doesn't flicker
+        target.addEventListener('dragenter', e => { e.preventDefault(); depth++; target.classList.add('dragging'); });
+        target.addEventListener('dragover', e => e.preventDefault());
+        target.addEventListener('dragleave', () => { if (--depth === 0) target.classList.remove('dragging'); });
+        target.addEventListener('drop', e => {
             e.preventDefault();
-            view.hidden = true;
-            form.hidden = false;
-            input.focus();
-            input.setSelectionRange(input.value.length, input.value.length);
-        });
-        cancel?.addEventListener('click', e => {
-            e.preventDefault();
-            input.value = saved;
-            form.hidden = true;
-            view.hidden = false;
-            view.querySelector('.saved-badge').classList.remove('just-saved');   // no replay of the tick
+            depth = 0;
+            target.classList.remove('dragging');
+            const file = e.dataTransfer.files[0];
+            if (!file) return;
+            const files = new DataTransfer();
+            files.items.add(file);
+            input.files = files.files;
+            upload(file);
         });
     })();
 </script>

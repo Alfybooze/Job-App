@@ -9,7 +9,7 @@
         <header class="page-head">
             <div>
                 <h1>Matches</h1>
-                <p class="sub" th:text="${user.profile != null} ? 'Best fit first, scored by AI against your profile.' : 'Newest first. Add a profile in Settings to have AI score each one.'">Best fit first.</p>
+                <p class="sub" th:text="${user.hasResume()} ? 'Best fit first, scored by AI against your resume.' : 'Newest first. Upload your resume in Settings to have AI score each one.'">Best fit first.</p>
             </div>
             <div th:replace="~{layout :: scan('/matches')}"></div>
         </header>

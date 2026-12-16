@@ -4,6 +4,7 @@ import com.jobradar.app.model.AppUser;
 import com.jobradar.app.model.JobMatch;
 import com.jobradar.app.model.JobPosting;
 import com.jobradar.app.model.JobSearch;
+import com.jobradar.app.service.ResumeReader;
 import org.junit.jupiter.api.Test;
 import org.springframework.stereotype.Controller;
 import org.springframework.test.web.servlet.MockMvc;
@@ -36,7 +37,9 @@ class TemplateRenderTest {
         user.setId(1L);
         user.setName("Alex Smith");
         user.setEmail("alex@example.com");
-        user.setProfile("Backend developer, 3 years of Java and Spring Boot.");
+        user.setResumeText("Alex Smith\nBackend developer\n\nExperience\nAcme Ltd, 2023-now: Java, Spring Boot, Postgres.");
+        user.setResumeFileName("alex-smith-resume.pdf");
+        user.setResumeUploadedAt(Instant.parse("2026-12-04T09:30:00Z"));
 
         JobSearch search = new JobSearch();
         search.setId(1L);
@@ -79,12 +82,20 @@ class TemplateRenderTest {
                 "sources", List.of("remotive", "arbeitnow", "remoteok"),
                 "message", "Search saved. 3 match your keywords.", "searchSaved", true));
         render("matches", base, Map.of("page", "matches", "matches", matches));
-        render("settings", base, Map.of("page", "settings", "editProfile", false, "profileSaved", true,
-                "profileNote", "The AI is re-scoring your matches; refresh the Matches page in a minute."));
-        render("settings", base, Map.of("page", "settings", "editProfile", true), "settings-edit");
+        Map<String, Object> upload = Map.of("resumeAccept", ResumeReader.ACCEPT, "resumeMaxBytes", ResumeReader.MAX_BYTES);
+        Map<String, Object> settings = new java.util.HashMap<>(upload);
+        settings.putAll(Map.of("page", "settings", "resumeSaved", true,
+                "resumeNote", "The AI is re-scoring your matches against this resume; refresh the Matches page in a minute."));
+        render("settings", base, settings);
+        AppUser noResume = new AppUser();
+        noResume.setName("Alex Smith");
+        noResume.setEmail("alex@example.com");
+        Map<String, Object> empty = new java.util.HashMap<>(upload);
+        empty.putAll(Map.of("page", "settings", "user", noResume, "error", "\"photo.png\" isn't a PDF or Word document."));
+        render("settings", base, empty, "settings-empty");
         render("login", Map.of(), Map.of());
 
-        // A brand-new user: no searches, no profile, email off.
+        // A brand-new user: no searches, no resume, email off.
         AppUser fresh = new AppUser();
         fresh.setEmail("new@example.com");
         render("dashboard", Map.of("user", fresh, "searchCount", 0L, "matchCount", 0L, "aiEnabled", false,
@@ -127,8 +138,15 @@ class TemplateRenderTest {
         }
         assertTrue(html.contains("</html>"), template + " rendered completely");
         if (outName.equals("settings")) {
-            assertTrue(html.contains("saved-badge just-saved") && html.contains("id=\"profile-edit\""),
-                    "saved profile shows the tick and an Edit button");
+            assertTrue(html.contains("saved-badge just-saved") && html.contains("alex-smith-resume.pdf")
+                            && html.contains(">PDF<") && html.contains("Uploaded 4 Dec 2026"),
+                    "saved resume shows its name, type, date and the tick");
+            assertTrue(html.contains("id=\"resume-replace\"") && html.contains("form=\"resume-delete\""),
+                    "saved resume can be replaced or removed");
+        }
+        if (outName.equals("settings-empty")) {
+            assertTrue(html.contains("id=\"resume-drop\"") && html.contains("enctype=\"multipart/form-data\""),
+                    "no resume yet shows the upload drop zone");
         }
         if (outName.equals("search-edit")) {
             assertTrue(html.contains("Save changes") && html.contains("name=\"editId\" value=\"1\""),

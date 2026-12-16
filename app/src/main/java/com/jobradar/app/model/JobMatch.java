@@ -45,7 +45,7 @@ public class JobMatch {
 
     private boolean notified;
 
-    /** The AI's 0-100 rating of how well the job fits the user's profile; null until reviewed. */
+    /** The AI's 0-100 rating of how well the job fits the user's resume; null until reviewed. */
     private Integer aiFit;
 
     /** The AI's one-sentence reason for {@link #aiFit}. */

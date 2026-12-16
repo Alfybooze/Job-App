@@ -82,7 +82,7 @@
                   th:class="${m.aiFit >= 70} ? 'fit high' : (${m.aiFit >= 40} ? 'fit mid' : 'fit low')"
                   title="AI fit score (0-100)">85</span>
             <span th:if="${m.aiFit == null}" class="fit none"
-                  th:title="${user.profile == null} ? 'Add an About you profile in Settings to get AI scores' : 'Not scored yet'">–</span>
+                  th:title="${!user.hasResume()} ? 'Upload your resume in Settings to get AI scores' : 'Not scored yet'">–</span>
         </div>
         <div class="match-body">
             <a class="match-title" th:href="${p.url}" target="_blank" rel="noopener" th:text="${p.title}">Backend Engineer</a>

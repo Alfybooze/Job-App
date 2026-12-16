@@ -30,7 +30,7 @@
             <a class="stat" th:href="@{/matches}">
                 <span class="stat-label">All matches</span>
                 <span class="stat-value" th:text="${matchCount}">40</span>
-                <span class="stat-note" th:text="${aiEnabled and user.profile != null} ? 'scored by AI' : 'keyword matched'">scored</span>
+                <span class="stat-note" th:text="${aiEnabled and user.hasResume()} ? 'scored by AI' : 'keyword matched'">scored</span>
             </a>
             <a class="stat" th:href="@{/settings}">
                 <span class="stat-label">Email alerts</span>
@@ -40,24 +40,24 @@
         </section>
 
         <!-- Setup steps, shown until each is done -->
-        <section class="todo" th:if="${!hasSearches or user.profile == null}">
+        <section class="todo" th:if="${!hasSearches or !user.hasResume()}">
             <a class="todo-item" th:if="${!hasSearches}" th:href="@{/searches/new}">
                 <span class="todo-icon">1</span>
                 <span><strong>Create your first search</strong><br>
                     <span class="muted">Keywords plus, if you like, the careers pages of companies you want to work for.</span></span>
                 <span class="arrow">→</span>
             </a>
-            <a class="todo-item" th:if="${user.profile == null}" th:href="@{/settings}">
+            <a class="todo-item" th:if="${!user.hasResume()}" th:href="@{/settings}">
                 <span class="todo-icon">✦</span>
-                <span><strong>Tell the AI about yourself</strong><br>
-                    <span class="muted">Add a short profile and every match gets a 0–100 fit score with a reason.</span></span>
+                <span><strong>Upload your resume</strong><br>
+                    <span class="muted">The AI reads it and gives every match a 0–100 fit score with a reason.</span></span>
                 <span class="arrow">→</span>
             </a>
         </section>
 
         <section class="panel">
             <div class="panel-head">
-                <h2 th:text="${user.profile != null} ? 'Your best matches' : 'Latest matches'">Your best matches</h2>
+                <h2 th:text="${user.hasResume()} ? 'Your best matches' : 'Latest matches'">Your best matches</h2>
                 <a th:href="@{/matches}" th:if="${matchCount > 0}" class="link">See all →</a>
             </div>
             <div th:if="${topMatches.isEmpty()}" class="empty">

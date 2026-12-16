@@ -1,6 +1,6 @@
 # JobRadar
 
-JobRadar watches job boards for you. Tell it what kind of job you want, and it checks for new postings every 30 minutes, shows the ones that match, and emails you when new matches turn up. If you add a short profile about yourself, an AI model (gpt-oss-120b, run on Groq) gives every match a 0–100 fit score with a one-line reason.
+JobRadar watches job boards for you. Tell it what kind of job you want, and it checks for new postings every 30 minutes, shows the ones that match, and emails you when new matches turn up. If you upload your resume (PDF or Word), an AI model (gpt-oss-120b, run on Groq) gives every match a 0–100 fit score with a one-line reason.
 
 ## What it does
 
@@ -13,7 +13,7 @@ JobRadar watches job boards for you. Tell it what kind of job you want, and it c
   - **Company job sites** (optional, up to 5). Paste a company's careers page or its Greenhouse, Lever or Ashby job board link. JobRadar checks each link before saving the search. The page suggests open job boards and the boards you used most recently, so you can add them in one tap.
 - **Dashboard.** Your newest and best matches, search and match counts, and setup steps for new users. On phones, a floating **Create search** button takes you straight to a new search.
 - **Email alerts.** New matches are emailed to your Google address. You can turn them off in Settings.
-- **AI fit scores.** Write a few lines about yourself in Settings, and the AI scores each match against your profile.
+- **AI fit scores.** Upload your resume (PDF, .docx or .doc, up to 5 MB) in Settings, and the AI scores each match against it.
 - **LinkedIn shortcut.** LinkedIn can't be searched automatically, so each saved search gets a ready-made LinkedIn search link instead.
 
 ## Where the jobs come from

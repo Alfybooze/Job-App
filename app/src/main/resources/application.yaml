@@ -3,14 +3,24 @@ server:
   port: ${PORT:8080}
   # Trust X-Forwarded-* from the host's proxy, so OAuth redirect URIs use https and the public host name.
   forward-headers-strategy: framework
+  # Read (and discard) oversized uploads instead of dropping the connection, so the user sees a "file too large"
+  # message rather than a browser error.
+  tomcat:
+    max-swallow-size: 25MB
 
 spring:
   application:
     name: jobradar
 
+  # Resume uploads in Settings: PDF or Word, up to 5 MB (ResumeReader.MAX_BYTES).
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
   # --- Database (Postgres). `docker compose up -d` starts one that matches these defaults. ---
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/jobradar}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/JobRadar}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
   jpa:

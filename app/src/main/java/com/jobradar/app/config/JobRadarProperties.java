@@ -15,7 +15,7 @@ public record JobRadarProperties(
         @DefaultValue Ai ai) {
 
     /**
-     * An AI model on Groq reviews each match against the user's profile. On only when GROQ_API_KEY is set.
+     * An AI model on Groq reviews each match against the user's resume. On only when GROQ_API_KEY is set.
      *
      * @param model            Groq model id
      * @param maxReviewsPerRun cap on matches reviewed per scan, to keep API costs predictable

@@ -33,11 +33,11 @@ public interface JobMatchRepository extends JpaRepository<JobMatch, Long> {
     @Query("select m from JobMatch m where m.notified = false and m.matchedAt > :since and m.search.user.emailAlerts = true")
     List<JobMatch> findToNotify(Instant since);
 
-    /** Matches the AI hasn't reviewed yet, for users who have written a profile. Newest first. */
-    @Query("select m from JobMatch m where m.aiFit is null and m.search.user.profile is not null order by m.matchedAt desc")
+    /** Matches the AI hasn't reviewed yet, for users who have uploaded a resume. Newest first. */
+    @Query("select m from JobMatch m where m.aiFit is null and m.search.user.resumeText is not null order by m.matchedAt desc")
     List<JobMatch> findUnreviewed(Limit limit);
 
-    /** Forgets the AI's reviews for a user, e.g. after they change their profile. */
+    /** Forgets the AI's reviews for a user, e.g. after they upload a new resume. */
     @Transactional
     @Modifying
     @Query("update JobMatch m set m.aiFit = null, m.aiReason = null where m.search in (select s from JobSearch s where s.user = :user)")

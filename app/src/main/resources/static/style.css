@@ -567,13 +567,68 @@ textarea { resize: vertical; line-height: 1.5; }
 
 /* ===== Settings ===== */
 
-/* Saved profile: the text, a "Saved" badge with a tick that draws itself right after saving, and Edit */
-.profile-view {
-    display: grid; gap: .8rem; padding: 1.07rem 1.2rem; border-radius: .8rem;
-    background: var(--surface-2); border: 1px solid var(--border);
+/* Resume upload: a drop zone when there's none, otherwise a file card with Replace / Remove */
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
+.resume-form { display: grid; gap: .93rem; }
+
+.dropzone {
+    display: grid; justify-items: center; gap: .4rem; padding: 2.13rem 1.33rem; text-align: center; cursor: pointer;
+    border: 2px dashed color-mix(in srgb, var(--accent) 35%, var(--border)); border-radius: .93rem;
+    background: var(--surface-2); color: var(--text);
+    transition: border-color .15s, background .15s, transform .15s;
 }
-.profile-view-head { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
-.profile-text { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); line-height: 1.6; }
+.dropzone:hover, .dropzone.dragging { border-color: var(--accent); background: var(--accent-soft); }
+.dropzone.dragging { transform: scale(1.01); }
+.dropzone strong { font-weight: 600; }
+.dropzone .link-text { color: var(--accent); }
+.dropzone-icon {
+    display: grid; place-items: center; width: 3.2rem; height: 3.2rem; border-radius: .93rem; margin-bottom: .27rem;
+    background: linear-gradient(135deg, var(--btn-1), var(--btn-2)); color: #fff;
+    box-shadow: 0 .4rem 1.07rem rgba(79, 70, 229, .3);
+}
+.dropzone-icon svg { width: 1.6rem; height: 1.6rem; }
+.resume-form input:focus-visible ~ .dropzone,
+.resume-form input:focus-visible ~ .resume-card #resume-replace {
+    outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 .27rem color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.resume-card {
+    display: grid; gap: .93rem; padding: 1.07rem 1.2rem; border-radius: .8rem;
+    background: var(--surface-2); border: 1px solid var(--border);
+    transition: border-color .15s, background .15s;
+}
+.resume-card.dragging { border-color: var(--accent); background: var(--accent-soft); }
+.resume-file { display: flex; align-items: center; gap: .93rem; }
+.file-icon {
+    display: grid; place-items: center; width: 2.67rem; height: 3.2rem; flex: none; border-radius: .4rem .93rem .4rem .4rem;
+    background: var(--accent-soft); color: var(--accent); font-size: .68rem; font-weight: 750; letter-spacing: .03em;
+    border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.resume-meta { display: grid; gap: .07rem; min-width: 0; flex: 1; }
+.resume-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resume-text summary { cursor: pointer; color: var(--accent); font-size: .85rem; font-weight: 550; width: fit-content; }
+.resume-text pre {
+    margin: .67rem 0 0; max-height: 18rem; overflow: auto; padding: .93rem 1.07rem; border-radius: .67rem;
+    background: var(--surface); border: 1px solid var(--border); color: var(--text-2);
+    font: .82rem/1.55 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.resume-actions { display: flex; align-items: center; gap: .53rem; }
+.resume-actions label { cursor: pointer; }
+
+.uploading { display: flex; align-items: center; gap: .67rem; color: var(--text-2); font-size: .9rem; }
+.uploading .spinner {
+    width: 1.07rem; height: 1.07rem; flex: none; border-radius: 50%;
+    border: .13rem solid color-mix(in srgb, var(--accent) 30%, transparent); border-top-color: var(--accent);
+    animation: spin .7s linear infinite;
+}
+.resume-form.is-uploading .dropzone, .resume-form.is-uploading .resume-card { opacity: .55; pointer-events: none; }
+.resume-form .flash { margin-bottom: 0; }
+@media (max-width: 520px) {
+    .resume-file { flex-wrap: wrap; }
+}
+
+/* A "Saved" badge with a tick that draws itself right after saving */
 .profile-note { font-size: .85rem; color: var(--accent); }
 .saved-badge {
     display: inline-flex; align-items: center; gap: .4rem; padding: .27rem .8rem .27rem .4rem; border-radius: 99px;
@@ -590,7 +645,6 @@ textarea { resize: vertical; line-height: 1.5; }
 @keyframes tick-pop { from { transform: scale(0); opacity: 0; } }
 @keyframes tick-draw { to { stroke-dashoffset: 0; } }
 @keyframes badge-glow { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 45%, transparent); } 100% { box-shadow: 0 0 0 .7rem transparent; } }
-.profile-form:not([hidden]) { animation: fade-in .2s ease-out; }
 @media (prefers-reduced-motion: reduce) {
     .saved-badge.just-saved, .saved-badge.just-saved .tick, .saved-badge.just-saved > span { animation: none; }
     .saved-badge.just-saved .tick-check { animation: none; stroke-dashoffset: 0; }

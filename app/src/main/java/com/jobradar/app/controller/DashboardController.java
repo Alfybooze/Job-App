@@ -4,7 +4,10 @@ import com.jobradar.app.model.JobMatch;
 import com.jobradar.app.repository.JobMatchRepository;
 import com.jobradar.app.service.AiMatchReviewer;
 import com.jobradar.app.service.MatchNotifier;
+import com.jobradar.app.service.ResumeReader;
+import com.jobradar.app.service.source.Text;
 import jakarta.mail.MessagingException;
+import org.springframework.web.multipart.MultipartFile;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.mail.MailException;
 import com.jobradar.app.service.JobScanService;
@@ -38,6 +41,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -64,6 +68,7 @@ public class DashboardController {
     private final CareerBoardClient boardClient;
     private final MatchNotifier notifier;
     private final SuggestedBoards suggestedBoards;
+    private final ResumeReader resumeReader;
 
     @GetMapping("/login")
     public String login() {
@@ -187,11 +192,10 @@ public class DashboardController {
     }
 
     @GetMapping("/settings")
-    public String settingsPage(@AuthenticationPrincipal OidcUser principal,
-                               @RequestParam(defaultValue = "false") boolean edit, Model model) {
-        AppUser user = prepare(principal, model, "settings");
-        // A saved profile shows as text with an Edit button; ?edit=true (or no profile yet) shows the text box.
-        model.addAttribute("editProfile", edit || user.getProfile() == null);
+    public String settingsPage(@AuthenticationPrincipal OidcUser principal, Model model) {
+        prepare(principal, model, "settings");
+        model.addAttribute("resumeAccept", ResumeReader.ACCEPT);
+        model.addAttribute("resumeMaxBytes", ResumeReader.MAX_BYTES);
         return "settings";
     }
 
@@ -207,10 +211,10 @@ public class DashboardController {
         return user;
     }
 
-    /** Newest 200 matches; once the user has a profile, best AI fit first and unscored ones last. */
+    /** Newest 200 matches; once the user has a resume, best AI fit first and unscored ones last. */
     private List<JobMatch> sortedMatches(AppUser user) {
         List<JobMatch> userMatches = matches.findTop200BySearch_UserOrderByMatchedAtDescScoreDesc(user);
-        if (user.getProfile() == null) {
+        if (!user.hasResume()) {
             return userMatches;
         }
         return userMatches.stream()
@@ -355,36 +359,71 @@ public class DashboardController {
         return "redirect:/settings";
     }
 
-    @PostMapping("/profile")
-    public String profile(@AuthenticationPrincipal OidcUser principal,
-                          @RequestParam(defaultValue = "") String profile,
-                          RedirectAttributes redirect) {
-        if (profile.length() > AppUser.MAX_PROFILE) {
-            redirect.addFlashAttribute("error", "Keep your profile under " + AppUser.MAX_PROFILE + " characters.");
-            return "redirect:/settings?edit=true";
-        }
-        String cleaned = profile.isBlank() ? null : profile.strip();
-        AppUser user = currentUser.resolve(principal);
-        if (cleaned == null && user.getProfile() == null) {
+    /**
+     * Takes the user's resume (PDF or Word), keeps its text and has the AI re-score their matches against it.
+     * Files over the upload limit never get here: see UploadErrors.
+     */
+    @PostMapping("/resume")
+    public String uploadResume(@AuthenticationPrincipal OidcUser principal,
+                               @RequestParam(name = "resume", required = false) MultipartFile file,
+                               RedirectAttributes redirect) {
+        if (file == null || file.isEmpty()) {
+            redirect.addFlashAttribute("error", "Choose your resume to upload: a PDF or Word file.");
             return "redirect:/settings";
         }
-        // The page plays a tick animation and says "Saved" (see settings.html).
-        redirect.addFlashAttribute("profileSaved", true);
-        if (Objects.equals(cleaned, user.getProfile())) {
+        String fileName = cleanFileName(file.getOriginalFilename());
+        String text;
+        try {
+            text = resumeReader.read(fileName, file.getBytes());
+        } catch (ResumeReader.UnreadableResumeException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+            return "redirect:/settings";
+        } catch (IOException e) {
+            log.warn("Reading an uploaded resume failed", e);
+            redirect.addFlashAttribute("error", "The upload didn't come through. Please try again.");
             return "redirect:/settings";
         }
-        user.setProfile(cleaned);
-        users.save(user);
-        matches.clearAiReviews(user);
 
-        if (cleaned == null) {
-            redirect.addFlashAttribute("profileSaved", false);
-            redirect.addFlashAttribute("message", "Profile removed. Matches are no longer scored by AI.");
-        } else if (reviewer.isEnabled()) {
-            reviewer.reviewPendingAsync();
-            redirect.addFlashAttribute("profileNote", "The AI is re-scoring your matches; refresh the Matches page in a minute.");
+        AppUser user = currentUser.resolve(principal);
+        boolean changed = !Objects.equals(text, user.getResumeText());
+        user.setResumeText(text);
+        user.setResumeFileName(fileName);
+        user.setResumeUploadedAt(Instant.now());
+        users.save(user);
+        // The page plays a tick animation and says "Saved" (see settings.html).
+        redirect.addFlashAttribute("resumeSaved", true);
+        if (changed) {
+            matches.clearAiReviews(user);
+            if (reviewer.isEnabled()) {
+                reviewer.reviewPendingAsync();
+                redirect.addFlashAttribute("resumeNote",
+                        "The AI is re-scoring your matches against this resume; refresh the Matches page in a minute.");
+            }
         }
         return "redirect:/settings";
+    }
+
+    @PostMapping("/resume/delete")
+    public String deleteResume(@AuthenticationPrincipal OidcUser principal, RedirectAttributes redirect) {
+        AppUser user = currentUser.resolve(principal);
+        if (user.hasResume()) {
+            user.setResumeText(null);
+            user.setResumeFileName(null);
+            user.setResumeUploadedAt(null);
+            users.save(user);
+            matches.clearAiReviews(user);
+            redirect.addFlashAttribute("message", "Resume removed. Matches are no longer scored by AI.");
+        }
+        return "redirect:/settings";
+    }
+
+    /** The name to show for an upload: no folder path (some browsers send one), at most 200 characters. */
+    static String cleanFileName(String original) {
+        if (original == null || original.isBlank()) {
+            return "resume";
+        }
+        String name = original.substring(Math.max(original.lastIndexOf('/'), original.lastIndexOf('\\')) + 1).strip();
+        return name.isEmpty() ? "resume" : Text.truncate(name, 200);
     }
 
     private JobSearch ownSearch(OidcUser principal, Long id) {
