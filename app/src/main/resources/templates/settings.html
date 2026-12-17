@@ -153,7 +153,7 @@
             input.value = '';
         }
 
-        function upload(file) {
+        async function upload(file) {
             error.hidden = true;
             if (!allowed.test(file.name)) {
                 return fail(`"${file.name}" isn't a PDF or Word document. Upload your resume as .pdf, .docx or .doc.`);
@@ -164,6 +164,22 @@
             document.getElementById('resume-uploading-name').textContent = file.name;
             uploading.hidden = false;
             form.classList.add('is-uploading');
+
+            // On phones, a picked file is often only a link to cloud storage (Google Drive, OneDrive, Downloads),
+            // and the browser can lose access to it before the form is sent ("your file couldn't be accessed").
+            // Read it into memory now, while access is still granted, and send that copy instead.
+            try {
+                const bytes = await file.arrayBuffer();
+                const copy = new File([bytes], file.name, { type: file.type, lastModified: file.lastModified });
+                const files = new DataTransfer();
+                files.items.add(copy);
+                input.files = files.files;
+            } catch (e) {
+                uploading.hidden = true;
+                form.classList.remove('is-uploading');
+                return fail(`Couldn't open "${file.name}". If it's stored in Google Drive or another cloud app, `
+                    + 'download it to your phone first, then choose it again.');
+            }
             form.submit();
         }
 
