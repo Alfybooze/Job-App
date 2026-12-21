@@ -4,6 +4,7 @@ import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.apache.pdfbox.text.TextPosition;
 import org.apache.poi.hwpf.extractor.WordExtractor;
 import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
@@ -11,6 +12,8 @@ import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.List;
 
 /**
  * Pulls the plain text out of an uploaded resume, so the AI can score matches against it. Reads PDF, Word
@@ -110,9 +113,69 @@ public class ResumeReader {
 
     private static String readPdf(byte[] bytes) throws IOException {
         try (PDDocument doc = Loader.loadPDF(bytes)) {
-            PDFTextStripper stripper = new PDFTextStripper();
+            PDFTextStripper stripper = new GapAwareStripper();
             stripper.setSortByPosition(true);   // keeps two-column resumes in reading order
             return stripper.getText(doc);
+        }
+    }
+
+    /**
+     * PDFBox decides where words end from the font's space width, and misses narrow gaps, so a name heading
+     * like "IBE ALFRED" can come out as "IBEALFRED". This also puts a space wherever two letters of one word
+     * are clearly further apart than its other letters.
+     */
+    static class GapAwareStripper extends PDFTextStripper {
+
+        /** A gap this wide (in ems) or wider is a word break; kerning is well under it. */
+        private static final float MIN_GAP_EM = 0.08f;
+
+        /** And it must be this much wider (in ems) than the word's usual gap, so letter-spaced headings stay whole. */
+        private static final float OVER_USUAL_EM = 0.06f;
+
+        GapAwareStripper() throws IOException {
+            super();
+        }
+
+        @Override
+        protected void writeString(String text, List<TextPosition> positions) throws IOException {
+            super.writeString(splitAtGaps(text, positions));
+        }
+
+        static String splitAtGaps(String text, List<TextPosition> positions) {
+            if (positions == null || positions.size() < 2) {
+                return text;
+            }
+            StringBuilder joined = new StringBuilder();
+            for (TextPosition p : positions) {
+                joined.append(p.getUnicode() == null ? "" : p.getUnicode());
+            }
+            if (!joined.toString().equals(text)) {
+                return text;   // PDFBox reordered or normalised the text; leave it alone
+            }
+
+            float[] gaps = new float[positions.size() - 1];
+            for (int i = 1; i < positions.size(); i++) {
+                TextPosition prev = positions.get(i - 1);
+                gaps[i - 1] = positions.get(i).getXDirAdj() - (prev.getXDirAdj() + prev.getWidthDirAdj());
+            }
+            float[] sorted = gaps.clone();
+            Arrays.sort(sorted);
+            float usual = Math.max(0, sorted[sorted.length / 2]);
+
+            StringBuilder out = new StringBuilder(text.length() + 4);
+            out.append(positions.getFirst().getUnicode() == null ? "" : positions.getFirst().getUnicode());
+            for (int i = 1; i < positions.size(); i++) {
+                TextPosition p = positions.get(i);
+                float em = Math.max(p.getFontSizeInPt(), positions.get(i - 1).getFontSizeInPt());
+                String prevText = out.isEmpty() ? " " : out.substring(out.length() - 1);
+                String next = p.getUnicode() == null ? "" : p.getUnicode();
+                if (em > 0 && gaps[i - 1] >= MIN_GAP_EM * em && gaps[i - 1] >= usual + OVER_USUAL_EM * em
+                        && !prevText.isBlank() && !next.isBlank()) {
+                    out.append(' ');
+                }
+                out.append(next);
+            }
+            return out.toString();
         }
     }
 
@@ -135,7 +198,9 @@ public class ResumeReader {
             return "";
         }
         return text.replace("\r\n", "\n").replace('\r', '\n')
-                .replaceAll("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]", "")   // control characters; Postgres rejects \0
+                // Control characters (Postgres rejects \0). Between words they're usually a space glyph whose font
+                // doesn't say it's a space, so turn them into one rather than gluing the words together.
+                .replaceAll("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]+", " ")
                 .replaceAll("[\\t\\u00A0 ]+", " ")
                 .replaceAll(" *\n *", "\n")
                 .replaceAll("\n{3,}", "\n\n")

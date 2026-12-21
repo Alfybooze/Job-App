@@ -82,6 +82,58 @@ class ResumeReaderTest {
         assertEquals("a b\nc\n\nd", ResumeReader.tidy("a \t b\r\n  c\n\n\n\n d\u0000"));
     }
 
+    @Test
+    void keepsSpaceWhenFontDoesNotMapItsSpaceGlyph() {
+        // Some heading fonts give the space glyph an unmapped code, which PDFBox returns as a control character.
+        assertEquals("IBE ALFRED NWACHUKWU", ResumeReader.tidy("IBE\u0003ALFRED NWACHUKWU"));
+    }
+
+    @Test
+    void splitsWordsSetWithANarrowGapAndNoSpace() throws Exception {
+        // A big bold name heading, each word placed on its own with a gap of 0.1 em and no space character.
+        String text = reader.read("cv.pdf", pdfWithHeading(List.of("IBE", "ALFRED", "NWACHUKWU"), 0.1f, 0));
+        assertTrue(text.startsWith("IBE ALFRED NWACHUKWU\n"), text);
+    }
+
+    @Test
+    void keepsLetterSpacedHeadingsWhole() throws Exception {
+        String text = reader.read("cv.pdf", pdfWithHeading(List.of("EXPERIENCE"), 0, 2));
+        assertTrue(text.startsWith("EXPERIENCE\n"), text);
+    }
+
+    /** A 24pt bold heading made of words drawn separately, gapEm apart, with letter spacing tc; then the resume. */
+    private static byte[] pdfWithHeading(List<String> words, float gapEm, float tc) throws IOException {
+        PDType1Font bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+        float size = 24;
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDPage page = new PDPage();
+            doc.addPage(page);
+            try (PDPageContentStream content = new PDPageContentStream(doc, page)) {
+                content.beginText();
+                content.setFont(bold, size);
+                content.setCharacterSpacing(tc);
+                content.newLineAtOffset(40, 760);
+                float x = 0;
+                for (String word : words) {
+                    content.showText(word);
+                    float advance = bold.getStringWidth(word) / 1000 * size + word.length() * tc + gapEm * size;
+                    content.newLineAtOffset(advance, 0);
+                    x += advance;
+                }
+                content.setCharacterSpacing(0);
+                content.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 10);
+                content.newLineAtOffset(-x, -30);
+                for (String line : RESUME) {
+                    content.showText(line);
+                    content.newLineAtOffset(0, -16);
+                }
+                content.endText();
+            }
+            doc.save(out);
+            return out.toByteArray();
+        }
+    }
+
     private static byte[] pdf(List<String> lines) throws IOException {
         try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             PDPage page = new PDPage();
