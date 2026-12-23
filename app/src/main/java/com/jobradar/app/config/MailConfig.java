@@ -1,6 +1,7 @@
 package com.jobradar.app.config;
 
 import com.jobradar.app.service.mail.MailTransport;
+import com.jobradar.app.service.mail.RelayMailTransport;
 import com.jobradar.app.service.mail.ResendMailTransport;
 import com.jobradar.app.service.mail.SmtpMailTransport;
 import lombok.extern.slf4j.Slf4j;
@@ -16,8 +17,9 @@ import org.springframework.web.client.RestClient;
 import java.time.Duration;
 
 /**
- * Picks how email is sent. Resend (RESEND_API_KEY) wins over SMTP (MAIL_USERNAME and MAIL_PASSWORD), because it goes
- * over HTTPS and so also works on hosts that block SMTP. With neither set, email is off.
+ * Picks how email is sent, first match wins: Resend (RESEND_API_KEY), the mail relay in mail-relay/ (MAIL_RELAY_URL
+ * and MAIL_RELAY_SECRET), then SMTP (MAIL_USERNAME and MAIL_PASSWORD). The first two go over HTTPS, so they also work
+ * on hosts that block SMTP, such as Railway. With none set, email is off.
  */
 @Slf4j
 @Configuration
@@ -42,6 +44,17 @@ public class MailConfig {
             return new ResendMailTransport(resendClient(resendKey.strip()), from);
         }
 
+        String relayUrl = env.getProperty("MAIL_RELAY_URL");
+        String relaySecret = env.getProperty("MAIL_RELAY_SECRET");
+        if (hasText(relayUrl) && hasText(relaySecret)) {
+            String base = relayUrl.strip().replaceAll("/+$", "");
+            log.info("Email via the mail relay at {}", base);
+            return new RelayMailTransport(relayClient(base, relaySecret.strip()), Duration.ofSeconds(5));
+        }
+        if (hasText(relayUrl) != hasText(relaySecret)) {
+            log.warn("Mail relay is off: set both MAIL_RELAY_URL and MAIL_RELAY_SECRET");
+        }
+
         JavaMailSender sender = smtp.getIfAvailable();
         if (sender != null && hasText(env.getProperty("spring.mail.username"))
                 && hasText(env.getProperty("spring.mail.password"))) {
@@ -49,7 +62,8 @@ public class MailConfig {
             return new SmtpMailTransport(sender, properties.mail().from());
         }
 
-        log.info("Email is off: set RESEND_API_KEY (or MAIL_USERNAME and MAIL_PASSWORD for SMTP) to turn it on");
+        log.info("Email is off: set MAIL_RELAY_URL and MAIL_RELAY_SECRET, RESEND_API_KEY, or MAIL_USERNAME and "
+                + "MAIL_PASSWORD to turn it on");
         return MailTransport.DISABLED;
     }
 
@@ -61,6 +75,19 @@ public class MailConfig {
                 .requestFactory(factory)
                 .baseUrl(ResendMailTransport.BASE_URL)
                 .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
+                .defaultHeader(HttpHeaders.USER_AGENT, "JobRadar/0.1")
+                .build();
+    }
+
+    /** A free Render service can take most of a minute to wake up, so wait well past that for a reply. */
+    private static RestClient relayClient(String baseUrl, String secret) {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofSeconds(30));
+        factory.setReadTimeout(Duration.ofSeconds(90));
+        return RestClient.builder()
+                .requestFactory(factory)
+                .baseUrl(baseUrl)
+                .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + secret)
                 .defaultHeader(HttpHeaders.USER_AGENT, "JobRadar/0.1")
                 .build();
     }

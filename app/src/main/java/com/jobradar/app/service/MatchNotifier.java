@@ -18,6 +18,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 /**
@@ -44,6 +45,16 @@ public class MatchNotifier {
     /** True when an email provider is configured. */
     public boolean isEnabled() {
         return transport.isEnabled();
+    }
+
+    /**
+     * Gets the email provider ready in the background, e.g. wakes a sleeping mail relay, so it's up by the time the
+     * scan finishes and {@link #notifyPending()} runs.
+     */
+    public void warmUp() {
+        if (isEnabled()) {
+            CompletableFuture.runAsync(transport::warmUp);
+        }
     }
 
     /** Emails every user with alerts on their matches that haven't been emailed yet. */

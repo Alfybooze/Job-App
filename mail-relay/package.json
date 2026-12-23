@@ -1,0 +1,16 @@
+{
+  "name": "jobradar-mail-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sends JobRadar's emails through Gmail SMTP for hosts that block SMTP.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "nodemailer": "^11.1.0"
+  }
+}

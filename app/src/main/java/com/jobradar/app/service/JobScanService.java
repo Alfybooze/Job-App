@@ -71,6 +71,7 @@ public class JobScanService {
             log.info("Scan already running, skipping");
             return;
         }
+        notifier.warmUp();   // e.g. wakes a sleeping mail relay while the boards are read
         try {
             doScan();
         } catch (RuntimeException e) {

@@ -48,7 +48,10 @@ spring:
       embedding: none
       embedding.text: none
 
-  # --- Email alerts. Off until RESEND_API_KEY, or MAIL_USERNAME and MAIL_PASSWORD, are set (see MailConfig). ---
+  # --- Email alerts. Off until one of these is set (see MailConfig; the first one set wins): ---
+  # Resend: RESEND_API_KEY. Mail relay (mail-relay/, e.g. on Render, for hosts that block SMTP such as Railway):
+  # MAIL_RELAY_URL=https://<relay>.onrender.com and MAIL_RELAY_SECRET=<its RELAY_SECRET>. SMTP: MAIL_USERNAME and
+  # MAIL_PASSWORD, below.
   # Resend (HTTPS, works on hosts that block SMTP such as Railway): RESEND_API_KEY=re_..., key from
   # https://resend.com/api-keys, and MAIL_FROM=JobRadar <alerts@your-verified-domain.com>. Without MAIL_FROM it sends
   # from Resend's test sender, which only reaches your own Resend account's address. Resend wins if both are set.

@@ -1,8 +1,9 @@
 package com.jobradar.app.service.mail;
 
 /**
- * How emails leave the app: Resend's HTTPS API when RESEND_API_KEY is set, otherwise SMTP when MAIL_USERNAME and
- * MAIL_PASSWORD are set. See {@link com.jobradar.app.config.MailConfig}.
+ * How emails leave the app: Resend's HTTPS API (RESEND_API_KEY), JobRadar's own mail relay (MAIL_RELAY_URL and
+ * MAIL_RELAY_SECRET), or SMTP (MAIL_USERNAME and MAIL_PASSWORD), in that order. See
+ * {@link com.jobradar.app.config.MailConfig}.
  */
 public interface MailTransport {
 
@@ -15,13 +16,17 @@ public interface MailTransport {
 
         @Override
         public void send(OutgoingEmail email) {
-            throw new IllegalStateException("Email isn't set up on this server: set RESEND_API_KEY "
-                    + "(or MAIL_USERNAME and MAIL_PASSWORD for SMTP).");
+            throw new IllegalStateException("Email isn't set up on this server: set MAIL_RELAY_URL and "
+                    + "MAIL_RELAY_SECRET, RESEND_API_KEY, or MAIL_USERNAME and MAIL_PASSWORD for SMTP.");
         }
     };
 
     default boolean isEnabled() {
         return true;
+    }
+
+    /** Called when a scan starts, a while before any email is sent, e.g. to wake a sleeping relay. */
+    default void warmUp() {
     }
 
     /** Sends the email, or throws {@link MailDeliveryException} with a message the user can act on. */
