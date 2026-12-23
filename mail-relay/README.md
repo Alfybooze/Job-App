@@ -33,6 +33,29 @@ minute. JobRadar handles this:
 
 The test email button can take up to a minute if the relay was asleep.
 
+## "Connection timeout" when sending
+
+This means the relay's host didn't let it connect to Gmail. To see what the host allows, run:
+
+```
+curl -H "Authorization: Bearer <RELAY_SECRET>" https://<your-service>.onrender.com/diagnose
+```
+
+PowerShell:
+
+```
+Invoke-RestMethod https://<your-service>.onrender.com/diagnose -Headers @{Authorization="Bearer <RELAY_SECRET>"}
+```
+
+It tries Gmail on ports 465 and 587 over IPv4 and IPv6, then logs in.
+
+- **One port is `ok: true` and the other isn't:** set `SMTP_PORT` to the one that works and redeploy.
+- **Every check times out:** the host blocks SMTP for this service. Render blocks it on some free services; a paid
+  instance allows it.
+- **`login` failed with 535:** the port is fine. Check `GMAIL_USER` and `GMAIL_APP_PASSWORD`.
+
+The relay always connects to Gmail over IPv4, because hosts without outgoing IPv6 hang on Gmail's IPv6 address.
+
 ## Limits
 
 A personal Gmail account sends about 500 emails a day. JobRadar sends at most one email per user per scan.
