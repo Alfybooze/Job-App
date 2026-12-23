@@ -69,10 +69,10 @@ class TemplateRenderTest {
 
         render("dashboard", base, Map.of("page", "dashboard", "activeSearchCount", 1L, "newMatchCount", 3L,
                 "topMatches", matches, "hasSearches", true, "message", "Scan started. Refresh in a minute."));
-        var groups = new com.jobradar.app.service.SuggestedBoards().current();
+        var groups = new com.jobradar.app.service.SuggestedBoards().current(com.jobradar.app.service.Region.AFRICA);
         var tabs = SuggestionTab.of(search.boardList(), groups);
         render("search-new", base, Map.of("page", "new-search", "searchForm", new SearchForm(),
-                "suggestionTabs", tabs, "shuffleWait", 120L,
+                "suggestionTabs", tabs, "shuffleWait", 120L, "suggestionTz", "Africa/Lagos",
                 "error", "\"https://www.linkedin.com/jobs\" is not a public job site JobRadar can search."));
         render("search-new", base, Map.of("page", "new-search", "searchForm", new SearchForm(), "saving", true,
                 "suggestionTabs", SuggestionTab.of(List.of(), groups), "shuffleWait", 120L), "search-new-saving");

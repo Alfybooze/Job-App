@@ -135,11 +135,12 @@
                 </div>
 
                 <!-- Suggested public job boards: open to everyone, no login, and readable by the scanner. -->
-                <div class="suggest-box" id="site-suggest" th:unless="${suggestionTabs.isEmpty()}">
+                <div class="suggest-box" id="site-suggest" th:unless="${suggestionTabs.isEmpty()}"
+                     th:data-tz="${suggestionTz}" th:data-current-url="@{/searches/suggestions/current}">
                     <div class="suggest-head">
                         <div>
                             <strong>Suggested boards</strong>
-                            <span class="hint">Tap to add. A new mix every 30 minutes.</span>
+                            <span class="hint">Tap to add. Companies in your region first, and a new mix every 30 minutes.</span>
                         </div>
                         <button type="button" class="shuffle" id="shuffle" disabled
                                 th:data-url="@{/searches/suggestions}" th:data-wait="${shuffleWait}">
@@ -376,8 +377,8 @@
 
         // Draws the tabs the Shuffle button gets back, in the same markup the server renders.
         const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-        function drawTabs(tabs) {
-            const keep = currentTab();
+        function drawTabs(tabs, { keepTab = true, animate = true } = {}) {
+            const keep = keepTab ? currentTab() : null;
             const tabList = suggestBox.querySelector('.suggest-tabs');
             suggestBox.querySelectorAll('.suggest-panel').forEach(p => p.remove());
             tabList.replaceChildren(...tabs.map(t => {
@@ -402,7 +403,24 @@
             showTab(tabs.some(t => t.label === keep) ? keep : tabs[0]?.label);
             paint(suggestBox);
             sites.refresh();   // mark the ones already added
-            suggestBox.classList.remove('fresh'); void suggestBox.offsetWidth; suggestBox.classList.add('fresh');
+            if (animate) { suggestBox.classList.remove('fresh'); void suggestBox.offsetWidth; suggestBox.classList.add('fresh'); }
+        }
+
+        /*
+         * The user's region comes from the browser's time zone (e.g. "Africa/Lagos"): no permission prompt, no IP
+         * lookup. It's saved in a cookie so the next page load shows the right companies straight away; if this page
+         * was rendered without it (a first visit, or after travelling), fetch the mix for it once.
+         */
+        let tz = '';
+        try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { }
+        if (!/^[\w+\-\/]{1,64}$/.test(tz)) tz = '';
+        if (tz) document.cookie = 'jobradar_tz=' + tz + '; path=/; max-age=31536000; SameSite=Lax';
+        if (tz && tz !== (suggestBox.dataset.tz || '')) {
+            const untouched = () => currentTab() === suggestBox.querySelector('.suggest-tab')?.dataset.tab;
+            fetch(suggestBox.dataset.currentUrl + '?tz=' + encodeURIComponent(tz), { headers: { Accept: 'application/json' } })
+                .then(res => res.ok ? res.json() : null)
+                .then(body => { if (body?.tabs) drawTabs(body.tabs, { keepTab: !untouched(), animate: false }); })
+                .catch(() => { });   // keep what's shown
         }
 
         /*
@@ -436,7 +454,8 @@
             shuffle.classList.remove('ready');
             shuffle.classList.add('spinning');
             try {
-                const res = await fetch(shuffle.dataset.url, { headers: { Accept: 'application/json' } });
+                const url = shuffle.dataset.url + (tz ? '?tz=' + encodeURIComponent(tz) : '');
+                const res = await fetch(url, { headers: { Accept: 'application/json' } });
                 const body = await res.json();
                 if (res.ok) drawTabs(body.tabs);
                 readyAt = Date.now() + (Number(body.retryIn) || wait) * 1000;
