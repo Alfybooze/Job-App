@@ -5,11 +5,10 @@ import com.jobradar.app.repository.JobMatchRepository;
 import com.jobradar.app.service.AiMatchReviewer;
 import com.jobradar.app.service.MatchNotifier;
 import com.jobradar.app.service.ResumeReader;
+import com.jobradar.app.service.mail.MailDeliveryException;
 import com.jobradar.app.service.source.Text;
-import jakarta.mail.MessagingException;
 import org.springframework.web.multipart.MultipartFile;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.mail.MailException;
 import com.jobradar.app.service.JobScanService;
 import com.jobradar.app.service.JobStore;
 import com.jobradar.app.service.SuggestedBoards;
@@ -351,10 +350,9 @@ public class DashboardController {
                     + ". If it isn't in your inbox within a minute, check spam.");
         } catch (IllegalStateException e) {
             redirect.addFlashAttribute("error", e.getMessage());
-        } catch (MailException | MessagingException e) {
+        } catch (MailDeliveryException e) {
             log.warn("Test email to user {} failed", user.getId(), e);
-            redirect.addFlashAttribute("error", "Sending failed: " + e.getMessage()
-                    + ". Check MAIL_USERNAME and MAIL_PASSWORD (for Gmail, an App Password).");
+            redirect.addFlashAttribute("error", "Sending failed: " + e.getMessage());
         }
         return "redirect:/settings";
     }

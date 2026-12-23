@@ -100,7 +100,7 @@
                       th:text="${mailEnabled and user.emailAlerts} ? 'On' : 'Off'">On</span>
             </div>
             <p class="flash bad small" th:unless="${mailEnabled}">Email isn't set up on this server yet, so alerts only appear
-                here. The admin needs to set MAIL_USERNAME and MAIL_PASSWORD.</p>
+                here. The admin needs to set RESEND_API_KEY (or MAIL_USERNAME and MAIL_PASSWORD).</p>
             <form th:action="@{/settings}" method="post" class="form-foot">
                 <label class="toggle">
                     <input type="checkbox" name="emailAlerts" value="true" th:checked="${user.emailAlerts}" onchange="this.form.submit()">

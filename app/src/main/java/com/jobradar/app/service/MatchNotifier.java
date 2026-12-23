@@ -1,19 +1,14 @@
 package com.jobradar.app.service;
 
-import com.jobradar.app.config.JobRadarProperties;
 import com.jobradar.app.model.AppUser;
 import com.jobradar.app.model.JobMatch;
 import com.jobradar.app.model.JobPosting;
 import com.jobradar.app.repository.JobMatchRepository;
-import jakarta.mail.MessagingException;
-import jakarta.mail.internet.MimeMessage;
+import com.jobradar.app.service.mail.MailDeliveryException;
+import com.jobradar.app.service.mail.MailTransport;
+import com.jobradar.app.service.mail.OutgoingEmail;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.core.env.Environment;
-import org.springframework.mail.MailException;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.HtmlUtils;
 
@@ -28,8 +23,8 @@ import java.util.stream.Collectors;
 /**
  * Emails each user a digest of the matches they haven't been sent yet. Runs after every scan.
  * A failed email is retried on the next scan, for matches up to {@link #RETRY_WINDOW} old.
- * Every email is sent from one app account (MAIL_USERNAME / MAIL_PASSWORD) to the user's Google login
- * address. Until those are set, matches only show up on the dashboard.
+ * Every email is sent from one app sender (Resend via RESEND_API_KEY, or SMTP via MAIL_USERNAME / MAIL_PASSWORD) to
+ * the user's Google login address. Until one is set, matches only show up on the dashboard.
  */
 @Slf4j
 @Component
@@ -42,21 +37,13 @@ public class MatchNotifier {
     /** Longest list in one email; the rest are on the dashboard. */
     private static final int MAX_JOBS_PER_EMAIL = 50;
 
-    private final ObjectProvider<JavaMailSender> mailSender;
-    private final JobRadarProperties properties;
+    private final MailTransport transport;
     private final JobMatchRepository matches;
     private final JobStore store;
-    private final Environment env;
 
-    private static boolean hasText(String s) {
-        return s != null && !s.isBlank();
-    }
-
-    /** True when the sender account is configured (MAIL_USERNAME and MAIL_PASSWORD). */
+    /** True when an email provider is configured. */
     public boolean isEnabled() {
-        return mailSender.getIfAvailable() != null
-                && hasText(env.getProperty("spring.mail.username"))
-                && hasText(env.getProperty("spring.mail.password"));
+        return transport.isEnabled();
     }
 
     /** Emails every user with alerts on their matches that haven't been emailed yet. */
@@ -64,7 +51,6 @@ public class MatchNotifier {
         if (!isEnabled()) {
             return;
         }
-        JavaMailSender sender = mailSender.getObject();
         List<JobMatch> pending = matches.findToNotify(Instant.now().minus(RETRY_WINDOW));
         Map<Long, List<JobMatch>> byUser = pending.stream().collect(Collectors.groupingBy(
                 m -> m.getSearch().getUser().getId(), LinkedHashMap::new, Collectors.toList()));
@@ -73,10 +59,10 @@ public class MatchNotifier {
         for (List<JobMatch> userMatches : byUser.values()) {
             AppUser user = userMatches.getFirst().getSearch().getUser();
             try {
-                sender.send(buildDigest(sender, user, userMatches));
+                transport.send(buildDigest(user, userMatches));
                 store.markNotified(userMatches);
                 sent++;
-            } catch (MailException | MessagingException e) {
+            } catch (MailDeliveryException e) {
                 log.warn("Could not email user {} (will retry next scan): {}", user.getId(), e.getMessage());
             }
         }
@@ -86,25 +72,19 @@ public class MatchNotifier {
     }
 
     /** Sends a short test email so a user can check that alerts reach them. */
-    public void sendTest(AppUser user) throws MessagingException {
-        if (!isEnabled()) {
-            throw new IllegalStateException("Email isn't set up on this server: set MAIL_USERNAME and MAIL_PASSWORD.");
-        }
-        JavaMailSender sender = mailSender.getObject();
-        MimeMessage message = sender.createMimeMessage();
-        MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-        helper.setFrom(properties.mail().from());
-        helper.setTo(user.getEmail());
-        helper.setSubject("JobRadar: test email");
-        helper.setText("Email alerts are working. You'll get an email like this whenever a scan finds new jobs "
-                        + "matching your searches.",
-                "<p>Email alerts are working. You'll get an email like this whenever a scan finds new jobs "
-                        + "matching your searches.</p>");
-        sender.send(message);
+    /**
+     * Sends a short test email so a user can check that alerts reach them.
+     *
+     * @throws IllegalStateException  if no email provider is configured
+     * @throws MailDeliveryException  if sending failed
+     */
+    public void sendTest(AppUser user) {
+        String body = "Email alerts are working. You'll get an email like this whenever a scan finds new jobs "
+                + "matching your searches.";
+        transport.send(new OutgoingEmail(user.getEmail(), "JobRadar: test email", body, "<p>" + body + "</p>"));
     }
 
-    private MimeMessage buildDigest(JavaMailSender sender, AppUser user, List<JobMatch> userMatches)
-            throws MessagingException {
+    private OutgoingEmail buildDigest(AppUser user, List<JobMatch> userMatches) {
         // Best AI fit first when the AI has scored them, then most keyword hits.
         List<JobMatch> sorted = userMatches.stream()
                 .sorted(Comparator.comparing(JobMatch::getAiFit, Comparator.nullsLast(Comparator.reverseOrder()))
@@ -158,13 +138,9 @@ public class MatchNotifier {
         text.append('\n').append(footer).append('\n');
         html.append("<p style=\"color:#6b7280;font-size:13px\">").append(esc(footer)).append("</p></div>");
 
-        MimeMessage message = sender.createMimeMessage();
-        MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-        helper.setFrom(properties.mail().from());
-        helper.setTo(user.getEmail());
-        helper.setSubject("JobRadar: " + sorted.size() + " new job" + (sorted.size() == 1 ? "" : "s"));
-        helper.setText(text.toString(), html.toString());
-        return message;
+        return new OutgoingEmail(user.getEmail(),
+                "JobRadar: " + sorted.size() + " new job" + (sorted.size() == 1 ? "" : "s"),
+                text.toString(), html.toString());
     }
 
     private static String describeWhere(JobPosting p) {
