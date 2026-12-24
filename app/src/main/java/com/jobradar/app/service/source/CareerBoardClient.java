@@ -10,23 +10,13 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.net.Inet6Address;
-import java.net.InetAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.net.UnknownHostException;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -76,17 +66,14 @@ public class CareerBoardClient {
         CLOSED_SITES.put("monster.com", "Monster has no public jobs API.");
     }
 
-    private static final int MAX_PAGE_BYTES = 3 * 1024 * 1024;
-    private static final int MAX_REDIRECTS = 5;
-
     private final RestClient api;
-    private final HttpClient pages = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .followRedirects(HttpClient.Redirect.NEVER) // followed by hand so every hop is checked
-            .build();
+    private final PageDownloader downloader;
+    private final CareerPageReader pageReader;
 
-    public CareerBoardClient(RestClient jobSourceRestClient) {
+    public CareerBoardClient(RestClient jobSourceRestClient, PageDownloader downloader, CareerPageReader pageReader) {
         this.api = jobSourceRestClient;
+        this.downloader = downloader;
+        this.pageReader = pageReader;
     }
 
     /**
@@ -104,27 +91,45 @@ public class CareerBoardClient {
             }
         }
 
-        Optional<CareerBoard> board = findBoardIn(uri.toString());
-        if (board.isEmpty()) {
-            board = findBoardOnPage(uri);
-        }
-        if (board.isEmpty()) {
-            // Companies often link their board only from /careers or /jobs.
-            for (String path : List.of("/careers", "/jobs")) {
-                if (!path.equals(uri.getPath())) {
-                    board = findBoardOnPage(uri.resolve(path));
-                    if (board.isPresent()) {
-                        break;
-                    }
-                }
+        // The page itself, then /careers and /jobs, where companies often link their board from.
+        List<URI> candidates = new ArrayList<>(List.of(uri));
+        for (String path : List.of("/careers", "/jobs")) {
+            if (!path.equals(uri.getPath())) {
+                candidates.add(uri.resolve(path));
             }
         }
-        CareerBoard found = board.orElseThrow(() -> notPublic(link,
-                "No Greenhouse, Lever or Ashby job board was found there."));
+        Optional<CareerBoard> board = findBoardIn(uri.toString());
+        Map<URI, String> downloaded = new LinkedHashMap<>();
+        for (URI candidate : candidates) {
+            if (board.isPresent()) {
+                break;
+            }
+            Optional<String> html = downloader.download(candidate);
+            html.ifPresent(h -> downloaded.put(candidate, h));
+            board = html.flatMap(CareerBoardClient::findBoardIn);
+        }
+        if (board.isPresent()) {
+            CareerBoard found = board.get();
+            List<FetchedJob> jobs = fetch(found)
+                    .orElseThrow(() -> notPublic(link, "Its job board (" + found.label() + ") could not be read."));
+            return new CheckedBoard(found, jobs);
+        }
 
-        List<FetchedJob> jobs = fetch(found)
-                .orElseThrow(() -> notPublic(link, "Its job board (" + found.label() + ") could not be read."));
-        return new CheckedBoard(found, jobs);
+        // No known job board: read the openings from the pages themselves.
+        boolean blocked = false;
+        for (Map.Entry<URI, String> page : downloaded.entrySet()) {
+            if (!downloader.allowedByRobots(page.getKey())) {
+                blocked = true;
+                continue;
+            }
+            Optional<CheckedBoard> read = pageReader.read(page.getKey(), page.getValue());
+            if (read.isPresent()) {
+                return read.get();
+            }
+        }
+        throw notPublic(link, downloaded.isEmpty() ? "The page couldn't be opened."
+                : blocked ? "The site asks automated tools not to read it."
+                : "No job openings were found on it.");
     }
 
     public record CheckedBoard(CareerBoard board, List<FetchedJob> jobs) {
@@ -132,11 +137,15 @@ public class CareerBoardClient {
 
     /** All open jobs on a board, or empty if the board doesn't exist or can't be read. */
     public Optional<List<FetchedJob>> fetch(CareerBoard board) {
+        if (board.isPage()) {
+            return pageReader.fetch(board);
+        }
         try {
             List<FetchedJob> jobs = switch (board.platform()) {
                 case GREENHOUSE -> fetchGreenhouse(board);
                 case LEVER -> fetchLever(board);
                 case ASHBY -> fetchAshby(board);
+                case PAGE -> throw new IllegalStateException("handled above");
             };
             return Optional.of(jobs);
         } catch (HttpClientErrorException.NotFound e) {
@@ -180,85 +189,6 @@ public class CareerBoardClient {
             }
         });
         return counts.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey);
-    }
-
-    private Optional<CareerBoard> findBoardOnPage(URI uri) {
-        try {
-            return downloadPage(uri).flatMap(CareerBoardClient::findBoardIn);
-        } catch (IOException e) {
-            log.debug("Could not read {}: {}", uri, e.getMessage());
-            return Optional.empty();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return Optional.empty();
-        }
-    }
-
-    /**
-     * Downloads a page the user linked to. Because the address comes from a user, every hop is checked
-     * so the server can't be pointed at itself or the private network.
-     */
-    private Optional<String> downloadPage(URI uri) throws IOException, InterruptedException {
-        URI current = uri;
-        for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
-            if (!isPublicWebAddress(current)) {
-                return Optional.empty();
-            }
-            HttpRequest request = HttpRequest.newBuilder(current)
-                    .timeout(Duration.ofSeconds(20))
-                    .header("User-Agent", "Mozilla/5.0 (compatible; JobRadar/0.1; job alert bot)")
-                    .header("Accept", "text/html,application/xhtml+xml")
-                    .GET()
-                    .build();
-            HttpResponse<InputStream> response = pages.send(request, HttpResponse.BodyHandlers.ofInputStream());
-            int status = response.statusCode();
-            if (status >= 300 && status < 400) {
-                response.body().close();
-                Optional<String> location = response.headers().firstValue("location");
-                if (location.isEmpty()) {
-                    return Optional.empty();
-                }
-                current = current.resolve(location.get());
-                continue;
-            }
-            try (InputStream body = response.body()) {
-                if (status != 200) {
-                    return Optional.empty();
-                }
-                return Optional.of(new String(body.readNBytes(MAX_PAGE_BYTES), StandardCharsets.UTF_8));
-            }
-        }
-        return Optional.empty();
-    }
-
-    private static boolean isPublicWebAddress(URI uri) {
-        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
-        if (!scheme.equals("https") && !scheme.equals("http")) {
-            return false;
-        }
-        if (uri.getPort() != -1 && uri.getPort() != 80 && uri.getPort() != 443) {
-            return false;
-        }
-        try {
-            InetAddress[] addresses = InetAddress.getAllByName(uri.getHost());
-            return addresses.length > 0 && Arrays.stream(addresses).allMatch(CareerBoardClient::isPublicAddress);
-        } catch (UnknownHostException e) {
-            return false;
-        }
-    }
-
-    private static boolean isPublicAddress(InetAddress a) {
-        if (a.isAnyLocalAddress() || a.isLoopbackAddress() || a.isLinkLocalAddress()
-                || a.isSiteLocalAddress() || a.isMulticastAddress()) {
-            return false;
-        }
-        byte[] b = a.getAddress();
-        if (a instanceof Inet6Address) {
-            return (b[0] & 0xfe) != 0xfc; // fc00::/7, unique local
-        }
-        int first = b[0] & 0xff;
-        int second = b[1] & 0xff;
-        return first != 0 && !(first == 100 && second >= 64 && second <= 127); // 100.64.0.0/10, carrier-grade NAT
     }
 
     private static UnsupportedSiteException notPublic(String link, String why) {

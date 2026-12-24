@@ -31,6 +31,7 @@
 		<spring-ai.version>2.1.0</spring-ai.version>
 		<pdfbox.version>3.0.5</pdfbox.version>
 		<poi.version>5.4.1</poi.version>
+		<jsoup.version>1.24.1</jsoup.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -84,6 +85,12 @@
 			<groupId>org.apache.poi</groupId>
 			<artifactId>poi-scratchpad</artifactId>
 			<version>${poi.version}</version>
+		</dependency>
+		<!-- Reading company careers pages that aren't on a known job board platform (PageJobExtractor). -->
+		<dependency>
+			<groupId>org.jsoup</groupId>
+			<artifactId>jsoup</artifactId>
+			<version>${jsoup.version}</version>
 		</dependency>
 
 		<dependency>

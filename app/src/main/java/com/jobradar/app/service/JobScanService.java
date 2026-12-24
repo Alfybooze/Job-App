@@ -51,6 +51,12 @@ public class JobScanService {
      */
     private static final Duration BOARD_INTERVAL = Duration.ofMinutes(25);
 
+    /**
+     * Shortest gap between two reads of a careers page that isn't on a known platform. Reading one can take an AI
+     * call, and such pages change rarely, so they're read every couple of hours.
+     */
+    private static final Duration PAGE_INTERVAL = Duration.ofHours(2);
+
     /** When each (source, keyword) pair was last fetched, so we respect each API's minInterval. */
     private final Map<String, Instant> lastFetched = new ConcurrentHashMap<>();
     private final ReentrantLock running = new ReentrantLock();
@@ -127,7 +133,7 @@ public class JobScanService {
 
     private List<FetchedJob> fetchBoardIfDue(CareerBoard board) {
         Instant last = lastFetched.get(board.spec());
-        if (last != null && last.plus(BOARD_INTERVAL).isAfter(Instant.now())) {
+        if (last != null && last.plus(board.isPage() ? PAGE_INTERVAL : BOARD_INTERVAL).isAfter(Instant.now())) {
             return List.of();
         }
         lastFetched.put(board.spec(), Instant.now());

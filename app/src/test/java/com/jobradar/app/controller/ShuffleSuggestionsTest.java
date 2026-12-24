@@ -33,7 +33,8 @@ class ShuffleSuggestionsTest {
     private final DashboardController controller = new DashboardController(currentUser, mock(AppUserRepository.class),
             searches, mock(JobMatchRepository.class), mock(JobStore.class), mock(JobScanService.class), List.of(),
             mock(AiMatchReviewer.class), mock(CareerBoardClient.class), mock(MatchNotifier.class), new SuggestedBoards(),
-            new com.jobradar.app.service.ResumeReader());
+            new com.jobradar.app.service.ResumeReader(),
+            new com.jobradar.app.service.BoardLinks(mock(com.jobradar.app.service.source.CareerPageReader.class)));
 
     private static final String SHOWN_AT = "jobradar.suggestionsShownAt";
 

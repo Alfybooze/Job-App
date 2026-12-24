@@ -48,8 +48,8 @@ public class SearchForm implements Serializable {
         return editId != null;
     }
 
-    /** A form filled in from a saved search, for editing it. */
-    public static SearchForm from(JobSearch search) {
+    /** A form filled in from a saved search, for editing it. {@code urlOf} gives each board's address. */
+    public static SearchForm from(JobSearch search, java.util.function.Function<CareerBoard, String> urlOf) {
         SearchForm form = new SearchForm();
         form.setEditId(search.getId());
         form.setKeywords(search.getKeywords());
@@ -57,7 +57,8 @@ public class SearchForm implements Serializable {
         form.setLocation(search.getLocation());
         form.setIncludeRemote(search.isIncludeRemote());
         form.setMatchMode(search.getMatchMode());
-        form.setSites(search.boardList().stream().map(CareerBoard::pageUrl).collect(Collectors.joining("\n")));
+        form.setSites(search.boardList().stream().map(urlOf).filter(java.util.Objects::nonNull)
+                .collect(Collectors.joining("\n")));
         return form;
     }
 }

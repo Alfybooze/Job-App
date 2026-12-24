@@ -41,8 +41,8 @@
                     <div><dt>Sites</dt>
                         <dd th:if="${s.boardList().isEmpty()}">General job boards</dd>
                         <dd th:unless="${s.boardList().isEmpty()}">
-                            <th:block th:each="b, it : ${s.boardList()}"><a th:href="${b.pageUrl()}" target="_blank" rel="noopener"
-                                th:text="${b.label()}"></a><span th:unless="${it.last}">, </span></th:block>
+                            <th:block th:each="b, it : ${s.boardList()}"><a th:href="${boardLinks.url(b)}" target="_blank" rel="noopener"
+                                th:text="${boardLinks.label(b)}"></a><span th:unless="${it.last}">, </span></th:block>
                         </dd>
                     </div>
                 </dl>

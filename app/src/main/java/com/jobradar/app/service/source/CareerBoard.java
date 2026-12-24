@@ -5,9 +5,11 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * A company's public job board on one of the hosted platforms we can read: Greenhouse, Lever or Ashby.
- * Stored on a search as a short "spec" such as {@code greenhouse:anthropic}, which is also the
- * {@code source} of the postings fetched from it.
+ * A company's public job board: one on a hosted platform we can read through its API (Greenhouse, Lever or Ashby),
+ * or any other public careers page, read from the page itself ({@link Platform#PAGE}). Stored on a search as a
+ * short "spec" such as {@code greenhouse:anthropic} or {@code page:42}, which is also the {@code source} of the
+ * postings fetched from it. For a page, the slug is the id of its {@link com.jobradar.app.model.CareerPage} row,
+ * which holds the address.
  */
 public record CareerBoard(Platform platform, String slug) {
 
@@ -17,7 +19,9 @@ public record CareerBoard(Platform platform, String slug) {
     public enum Platform {
         GREENHOUSE("Greenhouse"),
         LEVER("Lever"),
-        ASHBY("Ashby");
+        ASHBY("Ashby"),
+        /** A careers page on no known platform; its jobs are read from the page. */
+        PAGE("Careers page");
 
         private final String label;
 
@@ -64,16 +68,25 @@ public record CareerBoard(Platform platform, String slug) {
         return platform.name().toLowerCase(Locale.ROOT) + ":" + slug;
     }
 
-    /** The public page where people browse the board. */
+    /** Whether this is a careers page rather than a board on a known platform. */
+    public boolean isPage() {
+        return platform == Platform.PAGE;
+    }
+
+    /**
+     * The public page where people browse the board. Null for a careers page, whose address is stored in its
+     * CareerPage row: use {@link com.jobradar.app.service.BoardLinks} to show any board.
+     */
     public String pageUrl() {
         return switch (platform) {
             case GREENHOUSE -> "https://job-boards.greenhouse.io/" + slug;
             case LEVER -> "https://jobs.lever.co/" + slug;
             case ASHBY -> "https://jobs.ashbyhq.com/" + slug;
+            case PAGE -> null;
         };
     }
 
-    /** E.g. "anthropic (Greenhouse)". */
+    /** E.g. "anthropic (Greenhouse)". For a careers page, see {@link com.jobradar.app.service.BoardLinks}. */
     public String label() {
         return slug + " (" + platform.label() + ")";
     }

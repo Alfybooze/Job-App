@@ -31,6 +31,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class TemplateRenderTest {
 
+    /** Shows careers page 9 as https://careers.example.com/jobs. */
+    private static final com.jobradar.app.service.BoardLinks BOARD_LINKS = boardLinks();
+
+    private static com.jobradar.app.service.BoardLinks boardLinks() {
+        var reader = org.mockito.Mockito.mock(com.jobradar.app.service.source.CareerPageReader.class);
+        org.mockito.Mockito.when(reader.urlOf(org.mockito.ArgumentMatchers.any()))
+                .thenReturn(java.util.Optional.of("https://careers.example.com/jobs"));
+        return new com.jobradar.app.service.BoardLinks(reader);
+    }
+
     @Test
     void everyPageRenders() throws IOException {
         AppUser user = new AppUser();
@@ -47,7 +57,7 @@ class TemplateRenderTest {
         search.setKeywords("backend, java, spring boot");
         search.setExcludeKeywords("php");
         search.setLocation("London");
-        search.setSites("greenhouse:anthropic, ashby:notion");
+        search.setSites("greenhouse:anthropic, ashby:notion, page:9");
         JobSearch paused = new JobSearch();
         paused.setId(2L);
         paused.setUser(user);
@@ -70,16 +80,16 @@ class TemplateRenderTest {
         render("dashboard", base, Map.of("page", "dashboard", "activeSearchCount", 1L, "newMatchCount", 3L,
                 "topMatches", matches, "hasSearches", true, "message", "Scan started. Refresh in a minute."));
         var groups = new com.jobradar.app.service.SuggestedBoards().current(com.jobradar.app.service.Region.AFRICA);
-        var tabs = SuggestionTab.of(search.boardList(), groups);
+        var tabs = SuggestionTab.of(search.boardList(), BOARD_LINKS, groups);
         render("search-new", base, Map.of("page", "new-search", "searchForm", new SearchForm(),
                 "suggestionTabs", tabs, "shuffleWait", 120L, "suggestionTz", "Africa/Lagos",
                 "error", "\"https://www.linkedin.com/jobs\" is not a public job site JobRadar can search."));
         render("search-new", base, Map.of("page", "new-search", "searchForm", new SearchForm(), "saving", true,
-                "suggestionTabs", SuggestionTab.of(List.of(), groups), "shuffleWait", 120L), "search-new-saving");
-        render("search-new", base, Map.of("page", "searches", "searchForm", SearchForm.from(search),
+                "suggestionTabs", SuggestionTab.of(List.of(), BOARD_LINKS, groups), "shuffleWait", 120L), "search-new-saving");
+        render("search-new", base, Map.of("page", "searches", "searchForm", SearchForm.from(search, BOARD_LINKS::url),
                 "suggestionTabs", tabs, "shuffleWait", 120L), "search-edit");
         render("searches", base, Map.of("page", "searches", "searches", List.of(search, paused),
-                "sources", List.of("remotive", "arbeitnow", "remoteok"),
+                "sources", List.of("remotive", "arbeitnow", "remoteok"), "boardLinks", BOARD_LINKS,
                 "message", "Search saved. 3 match your keywords.", "searchSaved", true));
         render("matches", base, Map.of("page", "matches", "matches", matches));
         Map<String, Object> upload = Map.of("resumeAccept", ResumeReader.ACCEPT, "resumeMaxBytes", ResumeReader.MAX_BYTES);

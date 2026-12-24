@@ -3,6 +3,7 @@ package com.jobradar.app.controller;
 import com.jobradar.app.model.JobMatch;
 import com.jobradar.app.repository.JobMatchRepository;
 import com.jobradar.app.service.AiMatchReviewer;
+import com.jobradar.app.service.BoardLinks;
 import com.jobradar.app.service.MatchNotifier;
 import com.jobradar.app.service.Region;
 import com.jobradar.app.service.ResumeReader;
@@ -71,6 +72,7 @@ public class DashboardController {
     private final MatchNotifier notifier;
     private final SuggestedBoards suggestedBoards;
     private final ResumeReader resumeReader;
+    private final BoardLinks boardLinks;
 
     @GetMapping("/login")
     public String login() {
@@ -129,7 +131,7 @@ public class DashboardController {
         }
         AppUser user = prepare(principal, model, editing == null ? "new-search" : "searches");
         String tz = cleanTimeZone(timeZone);
-        model.addAttribute("suggestionTabs", SuggestionTab.of(recentBoards(user), suggestedBoards.current(regionOf(tz))));
+        model.addAttribute("suggestionTabs", SuggestionTab.of(recentBoards(user), boardLinks, suggestedBoards.current(regionOf(tz))));
         model.addAttribute("suggestionTz", tz);
         model.addAttribute("shuffleWait", SuggestedBoards.SHUFFLE_COOLDOWN.toSeconds());
         session.setAttribute(SUGGESTIONS_SHOWN_AT, Instant.now());
@@ -143,7 +145,7 @@ public class DashboardController {
         } else {
             // Still checking sites: the page shows it and waits.
             model.addAttribute("saving", save != null && save.status() == SearchSaveState.Status.SAVING);
-            model.addAttribute("searchForm", editing == null ? new SearchForm() : SearchForm.from(editing));
+            model.addAttribute("searchForm", editing == null ? new SearchForm() : SearchForm.from(editing, boardLinks::url));
         }
         return "search-new";
     }
@@ -181,7 +183,7 @@ public class DashboardController {
         session.setAttribute(SUGGESTIONS_SHOWN_AT, now);
         AppUser user = currentUser.resolve(principal);
         return ResponseEntity.ok(Map.of(
-                "tabs", SuggestionTab.of(recentBoards(user), suggestedBoards.shuffled(regionOf(cleanTimeZone(tz)))),
+                "tabs", SuggestionTab.of(recentBoards(user), boardLinks, suggestedBoards.shuffled(regionOf(cleanTimeZone(tz)))),
                 "retryIn", SuggestedBoards.SHUFFLE_COOLDOWN.toSeconds()));
     }
 
@@ -195,7 +197,7 @@ public class DashboardController {
     public Map<String, Object> currentSuggestions(@AuthenticationPrincipal OidcUser principal,
                                                   @RequestParam(required = false) String tz) {
         AppUser user = currentUser.resolve(principal);
-        return Map.of("tabs", SuggestionTab.of(recentBoards(user), suggestedBoards.current(regionOf(cleanTimeZone(tz)))));
+        return Map.of("tabs", SuggestionTab.of(recentBoards(user), boardLinks, suggestedBoards.current(regionOf(cleanTimeZone(tz)))));
     }
 
     /** Polled by the New search page while a save is in progress. */
@@ -217,6 +219,7 @@ public class DashboardController {
         }
         model.addAttribute("searches", searches.findByUserOrderByCreatedAtDesc(user));
         model.addAttribute("sources", sources.stream().filter(JobSource::isEnabled).map(JobSource::name).toList());
+        model.addAttribute("boardLinks", boardLinks);
         return "searches";
     }
 
@@ -324,7 +327,7 @@ public class DashboardController {
                     + "; scanning job boards now, so refresh in a minute for more.");
         } else {
             String boards = checked.stream()
-                    .map(c -> c.board().label() + ": " + c.jobs().size() + " open jobs")
+                    .map(c -> boardLinks.label(c.board()) + ": " + c.jobs().size() + " open jobs")
                     .collect(Collectors.joining("; "));
             SearchSaveState.saved(session, saved + "Checked " + boards + ". " + foundText + ".");
         }
