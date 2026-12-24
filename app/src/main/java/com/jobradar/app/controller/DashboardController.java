@@ -4,12 +4,12 @@ import com.jobradar.app.model.JobMatch;
 import com.jobradar.app.repository.JobMatchRepository;
 import com.jobradar.app.service.AiMatchReviewer;
 import com.jobradar.app.service.MatchNotifier;
-import com.jobradar.app.service.Region;
 import com.jobradar.app.service.ResumeReader;
-import com.jobradar.app.service.mail.MailDeliveryException;
 import com.jobradar.app.service.source.Text;
+import jakarta.mail.MessagingException;
 import org.springframework.web.multipart.MultipartFile;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.mail.MailException;
 import com.jobradar.app.service.JobScanService;
 import com.jobradar.app.service.JobStore;
 import com.jobradar.app.service.SuggestedBoards;
@@ -32,7 +32,6 @@ import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
-import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -92,44 +91,24 @@ public class DashboardController {
     }
 
     @GetMapping("/searches/new")
-    public String newSearch(@AuthenticationPrincipal OidcUser principal, Model model, HttpSession session,
-                            @CookieValue(name = TIME_ZONE_COOKIE, required = false) String timeZone) {
-        return searchForm(principal, model, session, null, timeZone);
+    public String newSearch(@AuthenticationPrincipal OidcUser principal, Model model, HttpSession session) {
+        return searchForm(principal, model, session, null);
     }
 
     @GetMapping("/searches/{id}/edit")
     public String editSearch(@AuthenticationPrincipal OidcUser principal, @PathVariable Long id, Model model,
-                             HttpSession session,
-                             @CookieValue(name = TIME_ZONE_COOKIE, required = false) String timeZone) {
-        return searchForm(principal, model, session, ownSearch(principal, id), timeZone);
-    }
-
-    /**
-     * The browser's time zone, e.g. "Africa/Lagos", which the search form saves so the page can show companies in
-     * the user's region straight away.
-     */
-    static final String TIME_ZONE_COOKIE = "jobradar_tz";
-
-    /** The time zone if it looks like an IANA id; anything else is ignored. */
-    private static String cleanTimeZone(String timeZone) {
-        return timeZone != null && timeZone.length() <= 64 && timeZone.matches("[A-Za-z0-9_+\\-/]+") ? timeZone : "";
-    }
-
-    private static Region regionOf(String timeZone) {
-        return Region.fromTimeZone(timeZone).orElse(null);
+                             HttpSession session) {
+        return searchForm(principal, model, session, ownSearch(principal, id));
     }
 
     /** The New search page, or the same form filled in from {@code editing}. */
-    private String searchForm(OidcUser principal, Model model, HttpSession session, JobSearch editing,
-                              String timeZone) {
+    private String searchForm(OidcUser principal, Model model, HttpSession session, JobSearch editing) {
         SearchSaveState save = SearchSaveState.get(session);
         if (save != null && save.status() == SearchSaveState.Status.SAVED) {
             return "redirect:/searches";   // finished while the user was away; that page shows the result
         }
         AppUser user = prepare(principal, model, editing == null ? "new-search" : "searches");
-        String tz = cleanTimeZone(timeZone);
-        model.addAttribute("suggestionTabs", SuggestionTab.of(recentBoards(user), suggestedBoards.current(regionOf(tz))));
-        model.addAttribute("suggestionTz", tz);
+        model.addAttribute("suggestionTabs", SuggestionTab.of(recentBoards(user), suggestedBoards.current()));
         model.addAttribute("shuffleWait", SuggestedBoards.SHUFFLE_COOLDOWN.toSeconds());
         session.setAttribute(SUGGESTIONS_SHOWN_AT, Instant.now());
         Long editId = editing == null ? null : editing.getId();
@@ -168,8 +147,7 @@ public class DashboardController {
     @GetMapping("/searches/suggestions")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> shuffleSuggestions(@AuthenticationPrincipal OidcUser principal,
-                                                                  HttpSession session,
-                                                                  @RequestParam(required = false) String tz) {
+                                                                  HttpSession session) {
         Instant now = Instant.now();
         if (session.getAttribute(SUGGESTIONS_SHOWN_AT) instanceof Instant shownAt) {
             long wait = Duration.between(now, shownAt.plus(SuggestedBoards.SHUFFLE_COOLDOWN)).toSeconds();
@@ -180,21 +158,8 @@ public class DashboardController {
         session.setAttribute(SUGGESTIONS_SHOWN_AT, now);
         AppUser user = currentUser.resolve(principal);
         return ResponseEntity.ok(Map.of(
-                "tabs", SuggestionTab.of(recentBoards(user), suggestedBoards.shuffled(regionOf(cleanTimeZone(tz)))),
+                "tabs", SuggestionTab.of(recentBoards(user), suggestedBoards.shuffled()),
                 "retryIn", SuggestedBoards.SHUFFLE_COOLDOWN.toSeconds()));
-    }
-
-    /**
-     * The current mix for the browser's time zone, the same one the page would have rendered with it. The page asks
-     * for this once when it was rendered without the time zone (a first visit) or with an old one. Not a shuffle, so
-     * no cooldown.
-     */
-    @GetMapping("/searches/suggestions/current")
-    @ResponseBody
-    public Map<String, Object> currentSuggestions(@AuthenticationPrincipal OidcUser principal,
-                                                  @RequestParam(required = false) String tz) {
-        AppUser user = currentUser.resolve(principal);
-        return Map.of("tabs", SuggestionTab.of(recentBoards(user), suggestedBoards.current(regionOf(cleanTimeZone(tz)))));
     }
 
     /** Polled by the New search page while a save is in progress. */
@@ -386,9 +351,10 @@ public class DashboardController {
                     + ". If it isn't in your inbox within a minute, check spam.");
         } catch (IllegalStateException e) {
             redirect.addFlashAttribute("error", e.getMessage());
-        } catch (MailDeliveryException e) {
+        } catch (MailException | MessagingException e) {
             log.warn("Test email to user {} failed", user.getId(), e);
-            redirect.addFlashAttribute("error", "Sending failed: " + e.getMessage());
+            redirect.addFlashAttribute("error", "Sending failed: " + e.getMessage()
+                    + ". Check MAIL_USERNAME and MAIL_PASSWORD (for Gmail, an App Password).");
         }
         return "redirect:/settings";
     }

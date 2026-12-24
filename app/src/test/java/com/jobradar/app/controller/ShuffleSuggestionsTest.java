@@ -48,7 +48,7 @@ class ShuffleSuggestionsTest {
         MockHttpSession session = new MockHttpSession();
         session.setAttribute(SHOWN_AT, Instant.now());
 
-        var response = controller.shuffleSuggestions(null, session, null);
+        var response = controller.shuffleSuggestions(null, session);
 
         assertEquals(HttpStatus.TOO_MANY_REQUESTS, response.getStatusCode());
         long retryIn = (Long) response.getBody().get("retryIn");
@@ -60,37 +60,13 @@ class ShuffleSuggestionsTest {
         MockHttpSession session = new MockHttpSession();
         session.setAttribute(SHOWN_AT, Instant.now().minus(SuggestedBoards.SHUFFLE_COOLDOWN).minusSeconds(1));
 
-        var response = controller.shuffleSuggestions(null, session, null);
+        var response = controller.shuffleSuggestions(null, session);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         @SuppressWarnings("unchecked")
         List<SuggestionTab> tabs = (List<SuggestionTab>) response.getBody().get("tabs");
         assertFalse(tabs.isEmpty());
-        assertEquals(HttpStatus.TOO_MANY_REQUESTS, controller.shuffleSuggestions(null, session, null).getStatusCode(),
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, controller.shuffleSuggestions(null, session).getStatusCode(),
                 "a second shuffle straight away is refused");
-    }
-
-    @Test
-    @SuppressWarnings("unchecked")
-    void shuffleLeadsWithTheBrowsersRegion() {
-        MockHttpSession session = new MockHttpSession();
-
-        var response = controller.shuffleSuggestions(null, session, "Africa/Lagos");
-
-        List<SuggestionTab> tabs = (List<SuggestionTab>) response.getBody().get("tabs");
-        assertEquals("Africa", tabs.getFirst().label());
-    }
-
-    @Test
-    @SuppressWarnings("unchecked")
-    void currentMixForATimeZoneHasNoCooldownAndIgnoresJunk() {
-        MockHttpSession session = new MockHttpSession();
-        session.setAttribute(SHOWN_AT, Instant.now());
-
-        List<SuggestionTab> europe = (List<SuggestionTab>) controller.currentSuggestions(null, "Europe/Paris").get("tabs");
-        List<SuggestionTab> junk = (List<SuggestionTab>) controller.currentSuggestions(null, "<script>").get("tabs");
-
-        assertEquals("Europe", europe.getFirst().label());
-        assertFalse(junk.stream().anyMatch(t -> t.label().equals("Europe") || t.label().equals("Africa")));
     }
 }

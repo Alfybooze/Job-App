@@ -8,16 +8,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Random;
-import java.util.stream.Stream;
 
 /**
  * The company job boards suggested on the search form. Each group shows a few companies from a larger pool,
- * and the pick changes every {@link #ROTATION}. Everyone sees the same pick at the same time. The first group is
- * companies in the user's own {@link Region}, when the browser's time zone says where that is.
+ * and the pick changes every {@link #ROTATION}. Everyone sees the same pick at the same time.
  *
  * <p>Only boards the scanner can read are listed (Greenhouse, Lever or Ashby), each checked to have open
  * jobs when it was added. Companies with their own careers sites, such as Apple or Oracle, can't be scanned.
@@ -71,97 +67,39 @@ public class SuggestedBoards {
                     gh("GitLab", "gitlab"), ashby("Supabase", "supabase"), ashby("PostHog", "posthog"),
                     ashby("Zapier", "zapier"), gh("Elastic", "elastic"), gh("Canonical", "canonical"),
                     gh("Mozilla", "mozilla"), gh("Wikimedia", "wikimedia"), gh("Grafana Labs", "grafanalabs"),
-                    gh("JetBrains", "jetbrains"), gh("Turing", "turing"))));
-
-    /**
-     * Companies hiring in each region, for the "near you" group. Only the user's own region is shown, and like the
-     * other groups it shows a few at a time from a larger pool.
-     */
-    private static final Map<Region, Pool> REGIONAL = new EnumMap<>(Map.of(
-            Region.AFRICA, new Pool(Region.AFRICA.label(), 4, List.of(
+                    gh("JetBrains", "jetbrains"), gh("Turing", "turing"))),
+            new Pool("Africa", 4, List.of(
                     gh("Moniepoint", "moniepoint"), gh("Jumia", "jumia"), gh("Luno", "luno"),
-                    ashby("LemFi", "lemfi"), ashby("M-KOPA", "m-kopa"), ashby("Ozow", "ozow"),
-                    ashby("Thndr", "thndr"), gh("Takealot", "takealotgroup"),
-                    lever("Apollo Agriculture", "apolloagriculture"))),
-            Region.EUROPE, new Pool(Region.EUROPE.label(), 5, List.of(
-                    gh("Deliveroo", "deliveroo"), gh("GoCardless", "gocardless"), gh("Celonis", "celonis"),
-                    gh("Helsing", "helsing"), ashby("DeepL", "deepl"), ashby("Miro", "miro"),
-                    gh("Contentful", "contentful"), gh("Trade Republic", "traderepublicbank"), ashby("Pleo", "pleo"),
-                    ashby("Synthesia", "synthesia"), gh("Wolt", "wolt"), gh("Wise", "wise"),
-                    ashby("GetYourGuide", "getyourguide"), gh("HelloFresh", "hellofresh"), gh("Tide", "tide"),
-                    ashby("n8n", "n8n"), ashby("Doctolib", "doctolib"), ashby("Qonto", "qonto"), ashby("Alan", "alan"),
-                    ashby("Back Market", "backmarket"), ashby("Mollie", "mollie"), gh("SumUp", "sumup"),
-                    gh("trivago", "trivago"), ashby("Lovable", "lovable"), ashby("Dapper Labs", "dapper"))),
-            Region.MIDDLE_EAST, new Pool(Region.MIDDLE_EAST.label(), 5, List.of(
-                    gh("Careem", "careem"), gh("Tamara", "tamara"), gh("Payoneer", "payoneer"),
-                    gh("Similarweb", "similarweb"), gh("Riskified", "riskified"), gh("AppsFlyer", "appsflyer"),
-                    gh("Taboola", "taboola"), gh("Via", "via"))),
-            Region.ASIA, new Pool(Region.ASIA.label(), 5, List.of(
-                    lever("CRED", "cred"), gh("Xendit", "xendit"), gh("Agoda", "agoda"), gh("Groww", "groww"),
-                    lever("Meesho", "meesho"), lever("Ninja Van", "ninjavan"), lever("Paytm", "paytm"),
-                    gh("InMobi", "inmobi"), ashby("Atlan", "atlan"), lever("Nium", "nium"), gh("Appier", "appier"),
-                    gh("Coupang", "coupang"), gh("Karrot", "daangn"), lever("Zeta", "zeta"), gh("Dcard", "dcard"),
-                    gh("Thunes", "thunes"))),
-            Region.NORTH_AMERICA, new Pool(Region.NORTH_AMERICA.label(), 5, List.of(
-                    ashby("Wealthsimple", "wealthsimple"), ashby("1Password", "1password"), gh("Faire", "faire"),
-                    ashby("Benchling", "benchling"), lever("Wattpad", "wattpad"), ashby("KOHO", "koho"),
-                    gh("Pushpay", "pushpay"), ashby("Zip", "zip"))),
-            Region.LATIN_AMERICA, new Pool(Region.LATIN_AMERICA.label(), 5, List.of(
-                    gh("Wellhub", "gympass"), gh("Stone", "stone"), gh("Jusbrasil", "jusbrasil"),
-                    lever("Fintual", "fintual"), lever("Despegar", "despegar"), ashby("Kueski", "kueski"),
-                    gh("Banco Inter", "inter"), lever("Kavak", "kavak"), gh("QuintoAndar", "quintoandar"),
-                    gh("Wildlife Studios", "wildlifestudios"), gh("Clara", "clara"), ashby("Addi", "addi"),
-                    gh("VTEX", "vtex"), gh("EBANX", "ebanx"))),
-            Region.OCEANIA, new Pool(Region.OCEANIA.label(), 4, List.of(
-                    ashby("Airwallex", "airwallex"), gh("Culture Amp", "cultureamp"), ashby("Xero", "xero"),
-                    gh("Rocket Lab", "rocketlab"), gh("Buildkite", "buildkite"), gh("Eucalyptus", "eucalyptus"),
-                    ashby("Airtasker", "airtasker"), gh("Prospa", "prospa"), lever("Mable", "mable"),
-                    ashby("Halter", "halter")))));
+                    ashby("LemFi", "lemfi"))));
 
-    /** The groups to show right now; the user's region (if known) first. */
-    public List<Group> current(Region region) {
-        return at(Instant.now(), region);
+    /** The groups to show right now. */
+    public List<Group> current() {
+        return at(Instant.now());
     }
 
     /** The groups shown at the given moment: the same for the whole 30-minute slot it falls in. */
-    public List<Group> at(Instant when, Region region) {
-        return pick(new Random(Math.floorDiv(when.getEpochSecond(), ROTATION.toSeconds())), region);
+    public List<Group> at(Instant when) {
+        return pick(new Random(Math.floorDiv(when.getEpochSecond(), ROTATION.toSeconds())));
     }
 
     /** A fresh random mix, for the "Shuffle" button on the search form. */
-    public List<Group> shuffled(Region region) {
-        return pick(new Random(), region);
+    public List<Group> shuffled() {
+        return pick(new Random());
     }
 
-    private static List<Group> pick(Random random, Region region) {
+    private static List<Group> pick(Random random) {
         List<Group> groups = new ArrayList<>();
-        Pool near = region == null ? null : REGIONAL.get(region);
-        if (near != null) {
-            groups.add(pickFrom(near, random));
-        }
         for (Pool pool : POOLS) {
-            groups.add(pickFrom(pool, random));
+            List<Suggestion> shuffled = new ArrayList<>(pool.companies());
+            Collections.shuffle(shuffled, random);
+            groups.add(new Group(pool.label(), List.copyOf(shuffled.subList(0, Math.min(pool.show(), shuffled.size())))));
         }
         return groups;
     }
 
-    private static Group pickFrom(Pool pool, Random random) {
-        List<Suggestion> shuffled = new ArrayList<>(pool.companies());
-        Collections.shuffle(shuffled, random);
-        return new Group(pool.label(), List.copyOf(shuffled.subList(0, Math.min(pool.show(), shuffled.size()))));
-    }
-
     /** Every company in every pool, for tests. */
     static List<Suggestion> all() {
-        return Stream.concat(POOLS.stream(), REGIONAL.values().stream())
-                .flatMap(p -> p.companies().stream()).toList();
-    }
-
-    /** How many companies each region has and shows, for tests. */
-    static Map<Region, int[]> regionalSizes() {
-        Map<Region, int[]> sizes = new EnumMap<>(Region.class);
-        REGIONAL.forEach((r, p) -> sizes.put(r, new int[]{p.companies().size(), p.show()}));
-        return sizes;
+        return POOLS.stream().flatMap(p -> p.companies().stream()).toList();
     }
 
     private static Suggestion gh(String name, String slug) {
